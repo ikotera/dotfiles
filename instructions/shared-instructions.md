@@ -38,6 +38,7 @@
 - ローカルで新たにファイル編集を伴う作業を行う場合は、~/Github/<プロジェクト名> を作成し、https://github.com/ikotera /<プロジェクト名> と同期してバージョン管理を行う。
 - クラウドで新たにファイル編集を伴う作業を行う場合は、https://github.com/ikotera に<プロジェクト名> の新しいレポを作成する。
 - ファイルに変更を加えた場合は、変更内容の概要を添えて`commit` → `push` を**毎回**行う。
+- dotfiles の `instructions/` を変更したら、commit の前に毎回 `python3 adapters/hermes/scripts/check-prompt-sections.py` を実行し、Hermes に注入する節がどれも上限（4000字）以内かを確かめる。超えた節は Hermes が丸ごと捨て、会話からは気づけない。超過があれば文を削るか、`adapters/hermes/plugin/__init__.py` の分け方を直す。
 
 ## Git ブランチ運用（ローカル／クラウド共通）
 - `ikotera/*` の自分のリポジトリでは、ローカル・クラウド（Claude Code on the web 等）のどちらの実行環境でも **`main` へ直接 `commit` → `push` する**のを既定とする。個人利用でレビュー工程を挟まないため、誤った変更は `git revert` で戻す前提とする。
