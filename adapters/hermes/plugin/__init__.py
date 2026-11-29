@@ -569,7 +569,7 @@ def _notify_quota(session_id=None, parent_session_id=None, platform=None, task_i
             return None
         accounts = state['accounts']
         mapping = {} if os.environ.get('DOTFILES_HERMES_QUOTA_ROUTING') == '0' else state['mapping']
-        levels = tuple(accounts[k]['level'] for k in quota.WINDOWS)
+        levels = tuple(accounts[k]['level'] for k in quota.WINDOWS) + (accounts['claude'].get('fable_level'),)
         signature = levels, tuple(sorted(mapping.items()))
         key = (home, session_id)
         with _quota_cond:

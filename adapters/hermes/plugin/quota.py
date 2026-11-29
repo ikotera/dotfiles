@@ -1,8 +1,9 @@
 """使用率の観測値から残量の推移と委任先を求める。時計・ファイル・Hermes に依存しない。"""
 from datetime import datetime
 
-WINDOWS = {"claude": ("Current session", "Current week"), "openai": ("Session", "Weekly")}
-OPTIONS = ("quick", "standard", "deep", "openai-backup")
+WINDOWS = {"claude": ("Current session", "Current week", "Fable week"), "openai": ("Session", "Weekly")}
+FABLE_WINDOW = "Fable week"  # Fable 専用の週枠（Max では週の上限の一部）。Claude 全体の判定には含めない
+OPTIONS = ("quick", "standard", "deep", "fable", "openai-backup")
 BACKUP = "openai-backup"  # Claude の枠が逼迫したときだけ使う OpenAI 側のルート
 LEVELS = ("unknown", "ok", "warn", "high", "critical")
 USAGE_THRESHOLDS = ((60, 75, 90), (80, 90, 97))
@@ -10,6 +11,9 @@ PROJECT_WARN, PROJECT_HIGH = 85, 100
 ETA_CRITICAL_MIN = 15
 LOOKBACK_SEC, MIN_SPAN_SEC = 900, 300
 STATE_TTL_SEC = 900
+# 予測は直近15分の速度を最大5時間先までだけ延ばす。週枠を数日先まで線形に延ばすと、
+# 一時的な集中作業だけで予測が数百%になり、余裕があるのに振り替えてしまうため
+PROJECT_HORIZON_MIN = 300
 
 
 def reset_ts(value):
@@ -38,7 +42,7 @@ def window_stats(row, history, now):
     minutes = (reset - now) / 60
     return dict(window=row['window'], used=u, resets=row['resets'], minutes_to_reset=minutes,
                 burn_per_hour=b * 60 if b is not None else None,
-                projected=u + b * minutes if b is not None else None,
+                projected=u + b * min(minutes, PROJECT_HORIZON_MIN) if b is not None else None,
                 eta_exhaust_min=(100 - u) / b if b else None)
 
 
@@ -54,23 +58,28 @@ def window_level(w, weekly):
     return 'ok'
 
 
-def routing(openai, claude, options=OPTIONS):
-    """Claude を優先する。OpenAI（BACKUP）へ回すのは Claude の枠が high / critical のときだけ。"""
+def routing(openai, claude, options=OPTIONS, fable='unknown'):
+    """Claude を優先する。OpenAI（BACKUP）へ回すのは Claude の枠が high / critical のときだけ。
+    fable は deep と同じく扱い、さらに Fable 専用の週枠が high 以上なら deep に下げる。"""
     both = openai == claude == 'critical'
     busy = openai in ('high', 'critical')  # 予備の OpenAI 側にも余裕がない
     mapping = {name: name for name in options}
     for name in mapping:
+        heavy = name in ('deep', 'fable')
         target = name
         if claude == 'critical':
             target = 'quick' if both else BACKUP
-        elif claude == 'high' and name in ('deep', 'standard'):
+        elif claude == 'high' and (heavy or name == 'standard'):
             target = 'standard' if busy else BACKUP
-        elif claude == 'warn' and name == 'deep':
-            target = 'standard'  # 早めに Claude の中で軽いモデルへ下げ、OpenAI には回さない
+        elif claude == 'warn' and heavy:
+            target = 'deep' if name == 'fable' and fable not in ('high', 'critical') else 'standard'
         elif claude in ('ok', 'unknown', 'warn') and name == BACKUP:
             target = 'standard'  # Claude に余裕があれば OpenAI は使わない
-        if target in mapping:
-            mapping[name] = target
+        elif name == 'fable' and fable in ('high', 'critical'):
+            target = 'deep'  # Fable の週枠だけが逼迫しているときは Opus で続ける
+        if target not in mapping:
+            target = 'deep' if name == 'fable' and 'deep' in mapping else name
+        mapping[name] = target if target in mapping else name
     return mapping, both
 
 
@@ -79,7 +88,9 @@ def summarize(accounts, mapping):
     for account, info in accounts.items():
         windows = {w['window']: w for w in info['windows']}
         words = []
-        for name, label in zip(WINDOWS[account], ('5h', '週')):
+        for name, label in zip(WINDOWS[account], ('5h', '週', 'Fable週')):
+            if name == FABLE_WINDOW and name not in windows:
+                continue
             w = windows.get(name)
             value = f"{w['used']:g}%" if w else '?'
             if w and w['burn_per_hour'] is not None:
@@ -99,11 +110,17 @@ def build_state(rows, history, now, options=OPTIONS) -> dict:
 
 def state_from_windows(by_account, now, options) -> dict:
     accounts = {}
+    fable = 'unknown'
     for account, labels in WINDOWS.items():
         windows = by_account[account]
-        level = max((window_level(w, w['window'] == labels[1]) for w in windows),
+        main = [w for w in windows if w['window'] != FABLE_WINDOW]
+        level = max((window_level(w, w['window'] != labels[0]) for w in main),
                     key=LEVELS.index, default='unknown')
         accounts[account] = dict(level=level, windows=windows)
-    mapping, both = routing(accounts['openai']['level'], accounts['claude']['level'], options)
+        if account == 'claude':
+            fable = max((window_level(w, True) for w in windows if w['window'] == FABLE_WINDOW),
+                        key=LEVELS.index, default='unknown')
+            accounts[account]['fable_level'] = fable
+    mapping, both = routing(accounts['openai']['level'], accounts['claude']['level'], options, fable)
     return dict(updated_at=now, accounts=accounts, mapping=mapping, both_critical=both,
                 summary=summarize(accounts, mapping))

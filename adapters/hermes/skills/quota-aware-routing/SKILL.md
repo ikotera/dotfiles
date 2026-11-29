@@ -1,7 +1,7 @@
 ---
 name: quota-aware-routing
 description: Use when delegating or quota is high. Route by difficulty; escalate.
-version: 2.0.0
+version: 2.1.0
 metadata:
   hermes:
     tags: [delegation, model-routing, quota, subscription, escalation]
@@ -25,6 +25,7 @@ Hermes の指揮は Claude Opus（Claude Max の枠）が担い、実作業は�
 | `quick` | Claude Haiku 5.5・low | Claude | 検索・抽出・短い要約・整形 |
 | `standard`（既定） | Claude Sonnet 5.5・medium | Claude | 通常の調査・下書き・複数の手順を踏む作業・定型のコード |
 | `deep` | Claude Opus 5.5・high | Claude（減りが速い） | 難しい分析・設計・食い違う情報源・レビュー |
+| `fable` | Claude Fable 5.2・high | Claude（Fable 専用の週枠あり） | 最重要の作業だけ: 投資・売買戦略の構築と評価、重要な設計判断、重要な成果物の最終レビュー。定型作業には使わない |
 | `openai-backup` | gpt-6.2-sol・medium | OpenAI | 緊急時のみ。Claude の枠が逼迫したとき（自動で振り替わる）か、Claude 側で2回失敗したとき |
 
 ## 自分で行うか委任するか
@@ -45,14 +46,14 @@ Claude の5時間枠が80%以上なら基準を厳しくし、自分で行うの
 
    | Claude | OpenAI | 自動の振替 |
    |---|---|---|
-   | ok / unknown | 問わない | `openai-backup` → `standard`（Claude に余裕があれば OpenAI は使わない） |
-   | warn | 問わない | `deep` → `standard`、`openai-backup` → `standard`（Claude の中で軽いモデルへ下げる） |
-   | high | ok / warn / unknown | `deep`・`standard` → `openai-backup` |
-   | high | high / critical | `deep` → `standard` |
+   | ok / unknown | 問わない | `openai-backup` → `standard`（Claude に余裕があれば OpenAI は使わない）。Fable 週枠が high 以上なら `fable` → `deep` |
+   | warn | 問わない | `deep` → `standard`、`fable` → `deep`（Fable 週枠も high 以上なら `standard`）、`openai-backup` → `standard`（Claude の中で軽いモデルへ下げる） |
+   | high | ok / warn / unknown | `fable`・`deep`・`standard` → `openai-backup` |
+   | high | high / critical | `fable`・`deep` → `standard` |
    | critical | critical 以外 | 全ルート → `openai-backup` |
    | critical | critical | 全ルート → `quick`。リセット時刻を示し、後回しにするかユーザーに尋ねる |
 
-   5時間枠・週枠の厳しい方で判断する。warn は5時間60%・週80%・リセット時の予測85%のいずれか以上。high は順に75%・90%・予測100%以上。critical は5時間90%・週97%のいずれか以上、または枯渇まで15分未満でリセットに間に合わないとき。予測には同じリセット枠の直近15分、5分以上離れた観測値を使う。観測不足なら速度・予測は未確定。
+   5時間枠・週枠の厳しい方で判断する。warn は5時間60%・週80%・リセット時の予測85%のいずれか以上。high は順に75%・90%・予測100%以上。critical は5時間90%・週97%のいずれか以上、または枯渇まで15分未満でリセットに間に合わないとき。予測には同じリセット枠の直近15分、5分以上離れた観測値を使う。観測不足なら速度・予測は未確定。予測は速度を最大5時間先までだけ延ばす（週枠を数日先まで延ばすと、短い集中作業だけで数百%になり誤って振り替えるため）。Fable 週枠（`Fable week`、Max では週の上限の一部）は Claude 全体の判定に含めず、`fable` ルートの格下げだけに使う。
 
    ChatGPT にリセット権が残っていても、自分では使わない（`/usage reset` はユーザーの判断に任せる）。
 3. **ルートを選んで委任する**: `delegate_task` の各タスクの `option` に上表のルート名を指定する。依頼文には、目的・受け入れ条件（何がそろえば完了か）・情報源の明記を必ず入れる。
