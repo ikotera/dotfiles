@@ -116,17 +116,17 @@ def _split_top_level(text: str) -> list[str]:
     return [b for b in blocks if b]
 
 
-def _pack(blocks: list[str], budget: int) -> tuple[list[str], bool]:
-    """ブロックを CHUNK_TARGET ごとの節に詰める。budget を超えたら打ち切り、省略の有無を返す。"""
+def _pack(blocks: list[str], budget: int, target: int = CHUNK_TARGET) -> tuple[list[str], bool]:
+    """ブロックを target ごとの節に詰める。budget を超えたら打ち切り、省略の有無を返す。"""
     chunks, cur, used = [], "", 0
     for b in blocks:
-        if len(b) > CHUNK_TARGET:          # 1 ブロックが大きすぎる場合は切り詰める
-            b = b[:CHUNK_TARGET - 40] + "\n…（以下省略）"
+        if len(b) > target:                # 1 ブロックが大きすぎる場合は切り詰める
+            b = b[:target - 40] + "\n…（以下省略）"
         if used + len(b) > budget:
             if cur:
                 chunks.append(cur)
             return chunks, True
-        if cur and len(cur) + 2 + len(b) > CHUNK_TARGET:
+        if cur and len(cur) + 2 + len(b) > target:
             chunks.append(cur)
             cur = b
         else:
@@ -141,15 +141,27 @@ def _render() -> list[str]:
     """[hermes 差分, 共通規約 1, 共通規約 2, ...] の順で節の本文を返す。"""
     hermes = _read(HERMES)[:SECTION_MAX - 200]
     pointer = (f"\n\n（共通規約の一部を省略。全文は read_file で {SHARED} を読む）")
-    chunks, truncated = _pack(_split_top_level(_read(SHARED)),
-                              TOTAL_BUDGET - len(hermes) - len(pointer))
-    if truncated and chunks:
-        chunks[-1] += pointer
     head = (f"出典: {SHARED}（Claude Code・Codex・Gemini と共有する正本）。"
             "Hermes 固有の差分は別節「dotfiles.hermes」を優先する。\n\n")
+    # 先頭の節には head、最後の節には pointer が付くので、その分を詰める量から引く。
+    # 引かないと節が SECTION_MAX を超え、Hermes がその節を丸ごと捨てる。
+    target = min(CHUNK_TARGET, SECTION_MAX - len(head) - len(pointer) - 20)
+    chunks, truncated = _pack(_split_top_level(_read(SHARED)),
+                              TOTAL_BUDGET - len(hermes) - len(pointer), target)
+    if truncated and chunks:
+        chunks[-1] += pointer
     if chunks:
         chunks[0] = head + chunks[0]
-    return [hermes] + chunks
+    # 最後の安全策: どの節も上限を超えさせない（超えると節ごと読み込まれない）
+    return [p if len(p) <= SECTION_MAX else p[:SECTION_MAX - 20] + "\n…（以下省略）"
+            for p in [hermes] + chunks]
+
+
+def section_report() -> list[tuple[str, int]]:
+    """各節の名前と文字数。scripts/check-prompt-sections.py とテストが使う。"""
+    parts = _render()
+    names = ["dotfiles.hermes"] + [f"dotfiles.shared-{i}" for i in range(1, len(parts))]
+    return list(zip(names, (len(p) for p in parts)))
 
 
 # 登録時点の節の数で枠を確保する（ファイルが増えて枠が足りなくなったら省略＋案内になる）
