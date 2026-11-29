@@ -62,6 +62,35 @@ class AnalysisTest(unittest.TestCase):
         self.assertEqual(bridge.quota.routing("ok", "high", (s,d))[0], {s:s, d:d})
 
 
+class FableAndHorizonTest(unittest.TestCase):
+    def test_fable_route(self):
+        r = bridge.quota.routing
+        self.assertEqual(r('ok', 'ok')[0]['fable'], 'fable')
+        self.assertEqual(r('ok', 'ok', fable='high')[0]['fable'], 'deep')
+        self.assertEqual(r('ok', 'warn')[0]['fable'], 'deep')
+        self.assertEqual(r('ok', 'warn', fable='critical')[0]['fable'], 'standard')
+        self.assertEqual(r('ok', 'high')[0]['fable'], 'openai-backup')
+        self.assertEqual(r('high', 'high')[0]['fable'], 'standard')
+        self.assertEqual(r('ok', 'ok', ('quick', 'deep', 'fable'), 'high')[0]['fable'], 'deep')
+
+    def test_fable_window_does_not_raise_claude_level(self):
+        rows = [row(10, 'Current session', account='claude'), row(10, 'Current week', account='claude'),
+                row(95, 'Fable week', account='claude')]
+        state = bridge.quota.build_state(rows, [], NOW)
+        self.assertEqual((state['accounts']['claude']['level'], state['accounts']['claude']['fable_level']), ('ok', 'high'))
+        self.assertEqual(state['mapping']['fable'], 'deep')
+        self.assertIn('Fable週 95%', state['summary'])
+
+    def test_weekly_projection_horizon(self):
+        # 週枠 15%・+5%/h でリセットが3日後でも、予測は5時間先（40%）までにとどめる
+        week = row(15, 'Current week', NOW + 3 * 86400, 'claude')
+        hist = [dict(row(14.25, 'Current week', NOW + 3 * 86400, 'claude'), ts=NOW - 540)]
+        state = bridge.quota.build_state([week], hist, NOW)
+        w = state['accounts']['claude']['windows'][0]
+        self.assertAlmostEqual(w['projected'], 40)
+        self.assertEqual(state['accounts']['claude']['level'], 'ok')
+
+
 class HookTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

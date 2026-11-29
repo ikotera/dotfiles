@@ -6,7 +6,7 @@ const ID = 'dotfiles-bridge'
 const levels = ['unknown', 'ok', 'warn', 'high', 'critical']
 const colors = ['--ui-text-tertiary', '--ui-text-secondary', '--dt-primary', '--dt-destructive', '--dt-destructive']
 // [キー, チップの略号, 表の名前, 5時間枠の名前, 週枠の名前]
-const ACCOUNTS = [['claude', 'C', 'Claude', 'Current session', 'Current week'],
+const ACCOUNTS = [['claude', 'C', 'Claude', 'Current session', 'Current week', 'Fable week'],
   ['openai', 'O', 'OpenAI', 'Session', 'Weekly']]
 const STALE_MS = 900000
 
@@ -79,16 +79,17 @@ function QuotaChip({ ctx }) {
   let severity = 0
   const rows = []
   const burns = []
-  const text = ACCOUNTS.map(([key, label, name, session, week]) => {
+  const text = ACCOUNTS.map(([key, label, name, session, week, fable]) => {
     const account = live && data.accounts[key]
     const wins = (account?.windows ?? []).filter(w => Date.parse(w.resets) > now)
     const resetSinceSample = wins.length !== (account?.windows?.length ?? 0)
     expired ||= resetSinceSample
     const level = wins.length && !resetSinceSample ? account.level : 'unknown'
-    severity = Math.max(severity, levels.indexOf(level))
+    severity = Math.max(severity, levels.indexOf(level))  // Fable 週はチップの色に含めない（level は Claude 全体の判定）
     const find = n => wins.find(w => w.window === n)
-    rows.push({ name, windows: [{ label: '5時間', weekly: false, data: find(session) },
-      { label: '週', weekly: true, data: find(week) }] })
+    const windows = [{ label: '5時間', weekly: false, data: find(session) }, { label: '週', weekly: true, data: find(week) }]
+    if (fable && find(fable)) windows.push({ label: 'Fable 週', weekly: true, data: find(fable) })
+    rows.push({ name, windows })
     const s = find(session)
     if (s?.burn_per_hour != null) {
       burns.push(`${name} 5時間 +${s.burn_per_hour.toFixed(0)}%/h → リセット時 ${Math.min(999, s.projected).toFixed(0)}%`)
