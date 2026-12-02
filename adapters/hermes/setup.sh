@@ -59,6 +59,20 @@ mcp_remote() {  # mcp_remote <名前> <URL> [trust]
 }
 mcp_remote ibkr https://api.ibkr.com/v1/api/mcp-public untrusted   # 発注など書き込み系は毎回承認
 mcp_remote plaud https://mcp.plaud.ai/mcp
+# Safari: 第三者の safari-mcp（achiya-automation、MIT）。普段のログイン済み Safari を AppleScript で操作する。
+# 版を固定して入れる（npx の自動更新で未確認の版が入るのを避ける）。postinstall は helper の再署名だけ（2.24.2 で確認）。
+# 利用者の操作が要る: Safari > 設定 > デベロッパ >「Apple Events からの JavaScript を許可」、初回の「オートメーション」許可。
+SAFARI_MCP_VERSION=2.24.2
+if command -v npm >/dev/null && [ "$(npm ls -g safari-mcp --depth=0 2>/dev/null | grep -o 'safari-mcp@[0-9.]*')" != "safari-mcp@$SAFARI_MCP_VERSION" ]; then
+  npm install -g "safari-mcp@$SAFARI_MCP_VERSION" \
+    && (cd "$(npm root -g)/safari-mcp" && SAFARI_MCP_SILENT_INSTALL=1 node scripts/postinstall.cjs)
+fi
+if command -v safari-mcp >/dev/null; then
+  hermes config set mcp_servers.safari.command "$(command -v safari-mcp)"
+  hermes config set mcp_servers.safari.enabled true
+  hermes config set mcp_servers.safari.trust untrusted            # クリック・入力・送信は毎回承認
+  hermes config set mcp_servers.safari.sampling.enabled false
+fi
 # ブラウザ: Hermes 専用の Edge（scripts/hermes-edge.sh で起動、~/.hermes/edge-profile）に接続して操作する。
 # Hermes に Edge を起動させると（headless）ログイン用 Cookie が消え、普段のプロファイルを写す
 # use_real_profile は Edge を終了していないと使えないため、どちらも使わない。
