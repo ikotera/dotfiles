@@ -22,6 +22,9 @@
 ## メール・チャットの返信下書き（必ず守る）
 - 返信欄に入れる下書きは、誤ってそのまま送信されても問題ない返信本文だけにする。区切り線・見出し（`----- Agent Draft -----` 等）・注記・確認事項・プレースホルダ・利用者への質問は入れず、チャットの回答に書く。下書きを直すときは、前の下書きと重ならないか確かめる。詳しくはスキル `pa-mail-draft`。
 
+## ブラウザ操作
+- ブラウザ作業は Safari MCP（`mcp__safari__*`。`tool_search` → `tool_describe` → `tool_call` 経由）を優先する。CDP 前提の `browser_exec`・`browser_cdp` 等は使わない（`browser.cdp_url` は未設定、専用 Edge の自動起動も無効）。
+
 ## コマンド実行
 - terminal のコマンドは dotfiles-bridge プラグインが `rtk rewrite` で自動的に RTK 版へ書き換える。`rtk` を手で付ける必要はない。
 

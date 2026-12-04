@@ -73,14 +73,12 @@ if command -v safari-mcp >/dev/null; then
   hermes config set mcp_servers.safari.trust untrusted            # クリック・入力・送信は毎回承認
   hermes config set mcp_servers.safari.sampling.enabled false
 fi
-# ブラウザ: Hermes 専用の Edge（scripts/hermes-edge.sh で起動、~/.hermes/edge-profile）に接続して操作する。
-# Hermes に Edge を起動させると（headless）ログイン用 Cookie が消え、普段のプロファイルを写す
-# use_real_profile は Edge を終了していないと使えないため、どちらも使わない。
-chmod +x "$HERE/scripts/hermes-edge.sh"
+# ブラウザ: Safari MCP（上の mcp_servers.safari）を優先する。CDP（Edge の 9222）には接続しない。
+# 専用 Edge（scripts/hermes-edge.sh、~/.hermes/edge-profile）は予備として残すが、cdp_url は外す。
 hermes config set browser.use_real_profile false
 hermes config set browser.executable_path ""
 hermes config set browser.user_data_dir ""
-hermes config set browser.cdp_url "http://127.0.0.1:${HERMES_EDGE_PORT:-9222}"
+hermes config set browser.cdp_url ""
 
 # 4c. Claude と ChatGPT の使い分け（ルート・予備の接続先・裏方処理。手順の正本はスキル quota-aware-routing）
 bash "$HERE/scripts/apply-model-routing.sh"

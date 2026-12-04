@@ -27,7 +27,7 @@
      使用率・消費速度・リセットまでの予測から、新しい委任だけを設定済みのルートに振り替える。
      Desktop のステータスバーに使用率を表示し、指揮役には状態が変わったとき・逼迫中に通知する。
      取得はバックグラウンドで行い、フックと画面は残量の取得を待たない。
-  6. 専用 Edge の自動起動・自動終了
+  6. 専用 Edge の自動起動・自動終了（既定は無効。DOTFILES_HERMES_EDGE=1 のときだけ）
      Hermes がブラウザのツールを使う直前に、専用 Edge（scripts/hermes-edge.sh、
      ~/.hermes/edge-profile、ポート 9222）が起動していなければ、前面に出さずに起動して待つ。
      このプラグインが起動した Edge は、ブラウザを使わない時間が一定（既定 10 分）続くと終了する。
@@ -52,7 +52,7 @@ Hermes の制約（2026-11 時点のソースで確認）:
   DOTFILES_HERMES_QUOTA_INTERVAL_SEC  残量の取得間隔（秒、既定 180）
   DOTFILES_HERMES_QUOTA_ACTIVE_MIN    最後の親セッションの活動から監視を続ける時間（分、既定 30）
   DOTFILES_HERMES_QUOTA_ROUTING=0     委任先の振替だけを止める（観測・表示は継続）
-  DOTFILES_HERMES_EDGE=0   専用 Edge の自動起動・自動終了を止める
+  DOTFILES_HERMES_EDGE=1   専用 Edge の自動起動・自動終了を有効にする（既定は無効。Safari MCP 優先のため）
   DOTFILES_HERMES_EDGE_IDLE_MIN  自動終了までの分数（既定 10、0 で自動終了しない）
   DOTFILES_HERMES_LANG_REMINDER=0  日本語リマインドと英語回答の検出を止める
 """
@@ -666,7 +666,7 @@ def _edge_watcher():
 
 
 def _ensure_edge(tool_name=None, **_kwargs):
-    if tool_name not in _BROWSER_TOOLS or os.environ.get("DOTFILES_HERMES_EDGE") == "0":
+    if tool_name not in _BROWSER_TOOLS or os.environ.get("DOTFILES_HERMES_EDGE") != "1":
         return None
     with _edge_lock:
         _edge_state["last_use"] = time.time()
