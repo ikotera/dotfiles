@@ -32,6 +32,11 @@
      ~/.hermes/edge-profile、ポート 9222）が起動していなければ、前面に出さずに起動して待つ。
      このプラグインが起動した Edge は、ブラウザを使わない時間が一定（既定 10 分）続くと終了する。
      手で起動した Edge は終了しない。Hermes 自身に起動させない（--use-mock-keychain が付き、ログイン Cookie が消える）。
+  7. 回答が英語へ逸れるのを防ぐ
+     長いターンで英語の資料を大量に読むと、ユーザーへの報告まで英語になる。トップレベルのセッションで
+     (a) ツール結果に「報告は日本語で」の注記を一定間隔で足し（transform_tool_result。JSON は壊さない）、
+     (b) 最終回答が英語だったら（post_llm_call）$HERMES_HOME/logs/language-drift.log に記録し、
+     次のターンの pre_llm_call で一度だけ知らせる。サブエージェントでは何もしない。
 
 Hermes の制約（2026-11 時点のソースで確認）:
   - プラグインの節は 1 節 4,000 字、全節の合計 8,000 字（見出し込み）まで。
@@ -49,6 +54,7 @@ Hermes の制約（2026-11 時点のソースで確認）:
   DOTFILES_HERMES_QUOTA_ROUTING=0     委任先の振替だけを止める（観測・表示は継続）
   DOTFILES_HERMES_EDGE=0   専用 Edge の自動起動・自動終了を止める
   DOTFILES_HERMES_EDGE_IDLE_MIN  自動終了までの分数（既定 10、0 で自動終了しない）
+  DOTFILES_HERMES_LANG_REMINDER=0  日本語リマインドと英語回答の検出を止める
 """
 from __future__ import annotations
 
@@ -691,6 +697,102 @@ def _touch_edge(tool_name=None, **_kwargs):
         _edge_state["last_use"] = time.time()
 
 
+# ---------------------------------------------------------------------------
+# 7. 回答が英語へ逸れるのを防ぐ
+# ---------------------------------------------------------------------------
+_LANG_NOTE = ("[dotfiles-bridge・ツールの出力ではない自動通知] ユーザーへの途中報告・最終報告は日本語で書く"
+              "（コード・引用・英語の成果物の本文はそのまま）。")
+_LANG_NOTE_KEY = "_dotfiles_bridge_notice"
+_LANG_EVERY, _LANG_MIN_GAP, _LANG_LONG, _LANG_LOW = 8, 5, 2000, 0.1
+_lang_state: dict[str, list[int]] = {}   # session_id -> [ツール呼び出し数, 最後に注記を付けた時点の数]
+_lang_drift: set[str] = set()            # 直前の回答が英語だったセッション（次のターンで一度だけ知らせる）
+_JA = re.compile(r"[\u3040-\u309f\u30a0-\u30ff\u4e00-\u9fff\u3400-\u4dbf]")
+
+
+def _lang_enabled() -> bool:
+    return os.environ.get("DOTFILES_HERMES_LANG_REMINDER") != "0"
+
+
+def _ja_ratio(text: str, strip_code: bool = False):
+    """文字（letter）に占める日本語の割合と、その文字数。strip_code でコードブロック・インラインコードを除く。"""
+    if strip_code:
+        text = re.sub(r"(```|~~~).*?(\1|\Z)", " ", text, flags=re.S)
+        text = re.sub(r"`[^`\n]*`", " ", text)
+    letters = [c for c in text if c.isalpha()]
+    if not letters:
+        return 0.0, 0
+    return sum(1 for c in letters if _JA.match(c)) / len(letters), len(letters)
+
+
+def _language_reminder(tool_name=None, args=None, result=None, session_id=None, task_id=None, **_kwargs):
+    """transform_tool_result: 8 回ごと、または長い英語の結果のとき、結果に日本語リマインドを足す。"""
+    try:
+        if not _lang_enabled() or not isinstance(result, str) or not _top_level(None, None, task_id):
+            return None
+        key = str(session_id or "-")
+        if len(_lang_state) >= _ANNOUNCED_MAX and key not in _lang_state:
+            _lang_state.clear()
+        st = _lang_state.setdefault(key, [0, 0])
+        st[0] += 1
+        if st[0] - st[1] < _LANG_MIN_GAP:
+            return None
+        due = st[0] % _LANG_EVERY == 0 or (len(result) >= _LANG_LONG and _ja_ratio(result)[0] < _LANG_LOW)
+        if not due:
+            return None
+        try:
+            parsed = json.loads(result)
+        except ValueError:
+            parsed = None
+            out = result + "\n\n" + _LANG_NOTE
+        else:
+            if not isinstance(parsed, dict) or _LANG_NOTE_KEY in parsed:
+                return None      # オブジェクト以外の JSON は、末尾に足すと壊れるので何もしない
+            parsed[_LANG_NOTE_KEY] = _LANG_NOTE
+            out = json.dumps(parsed, ensure_ascii=False)
+        st[1] = st[0]
+        return out
+    except Exception as e:  # noqa: BLE001 — フェイルオープン
+        logger.debug("dotfiles-bridge: 言語リマインドを見送り: %s", type(e).__name__)
+        return None
+
+
+def _detect_language_drift(session_id=None, assistant_response=None, task_id=None, platform=None,
+                           parent_session_id=None, **_kwargs):
+    """post_llm_call: 最終回答が英語（日本語 10% 未満、200 字以上）なら印を付けて記録する。"""
+    try:
+        if not _lang_enabled() or not isinstance(assistant_response, str) \
+                or not _top_level(parent_session_id, platform, task_id):
+            return None
+        ratio, n = _ja_ratio(assistant_response, strip_code=True)
+        if n < 200 or ratio >= _LANG_LOW:
+            return None
+        key = str(session_id or "-")
+        if len(_lang_drift) >= _ANNOUNCED_MAX:
+            _lang_drift.clear()
+        _lang_drift.add(key)
+        log = _hermes_home() / "logs" / "language-drift.log"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with log.open("a", encoding="utf-8") as f:   # 回答の中身は書かない
+            f.write(f"{_dt.datetime.now().astimezone().isoformat(timespec='seconds')} "
+                    f"session={key} ja_ratio={ratio:.3f} letters={n}\n")
+    except Exception as e:  # noqa: BLE001
+        logger.debug("dotfiles-bridge: 言語の検出を見送り: %s", type(e).__name__)
+    return None
+
+
+def _notify_language(session_id=None, parent_session_id=None, platform=None, task_id=None, **_kwargs):
+    """pre_llm_call: 前回の回答が英語だったセッションに、一度だけ知らせる。"""
+    try:
+        key = str(session_id or "-")
+        if not _lang_enabled() or key not in _lang_drift or not _top_level(parent_session_id, platform, task_id):
+            return None
+        _lang_drift.discard(key)
+        return {"context": "[dotfiles-bridge・ユーザーの発言ではない自動通知] 前回の回答は英語だった。日本語で答える。"}
+    except Exception as e:  # noqa: BLE001
+        logger.debug("dotfiles-bridge: 言語の通知を見送り: %s", type(e).__name__)
+        return None
+
+
 def register(ctx):
     n = len(_render())
     ctx.register_system_prompt_section("dotfiles.hermes", _slot(0), max_chars=SECTION_MAX)
@@ -703,3 +805,6 @@ def register(ctx):
     ctx.register_hook("pre_tool_call", _route_delegate)
     ctx.register_hook("pre_tool_call", _ensure_edge)
     ctx.register_hook("post_tool_call", _touch_edge)
+    ctx.register_hook("transform_tool_result", _language_reminder)
+    ctx.register_hook("post_llm_call", _detect_language_drift)
+    ctx.register_hook("pre_llm_call", _notify_language)
