@@ -27,7 +27,8 @@ dotfiles/
     verify_cloud_setup.sh   # クラウドセッションでの動作確認
   zsh/.zshrc                # zsh 設定の正本（~/.zshrc から symlink。秘密は ~/.zshrc.local へ）
   cargo/config.toml         # ~/.cargo/config.toml の正本（中間成果物を ~/.cargo/build.noindex に集約）
-  storage/storage-maintenance.sh  # 内蔵SSDの自動整理と容量レポート（launchd で週1回）
+  storage/storage-maintenance.sh  # 内蔵SSDの自動整理と容量レポート（launchd で1時間ごと）
+  storage/com.ikotera.storage-maintenance.plist  # 上の launchd 設定の正本（~/Library/LaunchAgents へコピー）
   storage/spotlight-monitor.sh    # CoreSpotlight の Journals 肥大を手動で確認（要フルディスクアクセス）
 ```
 
@@ -68,7 +69,7 @@ ln -sfn ~/Github/dotfiles/bin/agent-reach-patch.py ~/.local/bin/agent-reach-patc
 bash ~/Github/dotfiles/adapters/hermes/setup.sh   # Hermes を使う場合（何度実行してもよい）
 ```
 
-内蔵SSDの自動整理（`storage/storage-maintenance.sh`）は `~/Library/LaunchAgents/com.ikotera.storage-maintenance.plist` から毎週日曜12時に起動する。消すのは再ビルドで戻るものだけ（14日未使用か20GB超の cargo build-dir、30日未使用の `target`）。ログは `~/Library/Logs/storage-maintenance/storage.log`、空きが40GB未満なら通知する。
+内蔵SSDの自動整理（`storage/storage-maintenance.sh`）は launchd から1時間ごとに起動する（`cp storage/com.ikotera.storage-maintenance.plist ~/Library/LaunchAgents/ && launchctl bootout gui/$(id -u)/com.ikotera.storage-maintenance; launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.ikotera.storage-maintenance.plist`）。消すのは再ビルドで戻るものだけ。毎回、空きが40GB未満なら cargo build-dir を古い順に空き80GBまで消す（30分以内に使ったものは残す）。1日1回（cargo・rustc が動いていないとき）、14日未使用か20GB超の build-dir、使い捨てフォルダ（Hermes の scratch・TMPDIR）由来で2日未使用の build-dir、30日未使用の `target` を消す。ログは `~/Library/Logs/storage-maintenance/storage.log`、空きが40GB未満なら通知する。
 
 macOS 27.0 以降、`~/Library/Metadata/CoreSpotlight/DocumentProcessing/PipelineStorage/Embedding/Journals` が処理されずに毎日 100MB 前後ずつ増える。月1回程度 `storage/spotlight-monitor.sh` を手動で実行して容量・日別増加・目安（15GB）への到達予測を確認し、履歴は `~/Library/Logs/storage-maintenance/spotlight-history.csv` に残る。目安を超えたら CoreSpotlight のリセットを検討する。
 
