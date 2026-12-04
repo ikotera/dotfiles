@@ -780,14 +780,26 @@ def _detect_language_drift(session_id=None, assistant_response=None, task_id=Non
     return None
 
 
+_LANG_TURN = ("[dotfiles-bridge・ユーザーの発言ではない自動通知] このターンの最初の一文から最終報告まで、"
+              "ユーザーに見える文はすべて日本語で書く。")
+_LANG_AFTER_DRIFT = ("[dotfiles-bridge・ユーザーの発言ではない自動通知] 前回の回答は英語だった。会話履歴の英語の回答に"
+                     "引きずられず、このターンの最初の一文から最終報告まで日本語で書く。")
+
+
 def _notify_language(session_id=None, parent_session_id=None, platform=None, task_id=None, **_kwargs):
-    """pre_llm_call: 前回の回答が英語だったセッションに、一度だけ知らせる。"""
+    """pre_llm_call: 毎ターン、ユーザーの発言の隣に日本語で書く旨を一行添える（前回が英語なら強めの文）。
+
+    ツールの結果へのリマインド（_language_reminder）だけでは、ターンの最初の一文が英語になるのを防げない
+    （最初のツール結果より前に書くため）。英語の回答が履歴にたまると、それが手本になって逸れ続ける。
+    """
     try:
         key = str(session_id or "-")
-        if not _lang_enabled() or key not in _lang_drift or not _top_level(parent_session_id, platform, task_id):
+        if not _lang_enabled() or not _top_level(parent_session_id, platform, task_id):
             return None
-        _lang_drift.discard(key)
-        return {"context": "[dotfiles-bridge・ユーザーの発言ではない自動通知] 前回の回答は英語だった。日本語で答える。"}
+        if key in _lang_drift:
+            _lang_drift.discard(key)
+            return {"context": _LANG_AFTER_DRIFT}
+        return {"context": _LANG_TURN}
     except Exception as e:  # noqa: BLE001
         logger.debug("dotfiles-bridge: 言語の通知を見送り: %s", type(e).__name__)
         return None

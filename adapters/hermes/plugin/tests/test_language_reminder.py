@@ -78,8 +78,16 @@ class DriftTest(unittest.TestCase):
             self.assertIn("session=s1", log)
             self.assertNotIn("English paragraph", log)
             first = bridge._notify_language(session_id="s1", task_id="t")
-            self.assertIn("日本語で答える", first["context"])
-            self.assertIsNone(bridge._notify_language(session_id="s1", task_id="t"))
+            self.assertEqual(first["context"], bridge._LANG_AFTER_DRIFT)
+            # 強めの文は一度だけ。以降は毎ターンの通常の一行に戻る
+            self.assertEqual(bridge._notify_language(session_id="s1", task_id="t")["context"], bridge._LANG_TURN)
+
+    def test_every_turn_notice_top_level_only(self):
+        self.assertEqual(bridge._notify_language(session_id="n", task_id="t")["context"], bridge._LANG_TURN)
+        self.assertIsNone(bridge._notify_language(session_id="n", task_id="sa-0-0123abcd"))
+        self.assertIsNone(bridge._notify_language(session_id="n", parent_session_id="p"))
+        with patch.dict(os.environ, {"DOTFILES_HERMES_LANG_REMINDER": "0"}):
+            self.assertIsNone(bridge._notify_language(session_id="n", task_id="t"))
 
     def test_japanese_short_subagent_are_ignored(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(bridge, "_hermes_home", return_value=Path(tmp)):
