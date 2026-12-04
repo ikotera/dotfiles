@@ -16,3 +16,5 @@ provides_hooks:
   - pre_tool_call  # 活動を記録し、spawn の option だけを必要に応じて振り替える
   - pre_llm_call   # 残量の変化・逼迫をシステムプロンプト外で通知
   - post_tool_call
+  - transform_tool_result  # 作業中に「報告は日本語で」の注記を足す
+  - post_llm_call          # 英語の最終回答を検出して記録
