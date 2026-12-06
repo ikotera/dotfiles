@@ -99,13 +99,13 @@ Claude の5時間枠が80%以上なら基準を厳しくし、自分で行うの
 - 依頼文の不足を格上げで補わない。枠を浪費し、計画の穴を隠すことになる。
 - バックグラウンドのサブエージェントが動いている間は `hermes gateway restart` をしない（予約もしない）。サブエージェントはゲートウェイの中で動くため、再起動で作業が途中で切れる。プラグインの変更の反映は、すべての委任が終わってから行う。
 - ルートや予備の接続先の変更は新しいセッションから反映される。変更後は `route_ledger.py sync-routes` を実行する。
-- 台帳（`route_ledger.py`）は config の順序をそのまま格上げのはしごとみなすため、難度4〜5で `openai-backup` を提案することがある。緊急時用なので採らず、`deep` を使う。
+- 台帳（`route_ledger.py`）は config の順序をそのまま格上げのはしごとみなすため、難度4〜5で `fable` や `openai-backup` を提案することがある。`fable` は最重要の作業だけ、`openai-backup` は緊急時だけのルートなので、定型の実装や成果物の作成では採らず、`deep` を使う。
 - 補助処理も Claude で動かす（タイトル生成・承認判定は Haiku、圧縮は要約の質を優先して Sonnet）。gpt-6-luna との速さの差は実測で見られなかった（短い依頼で、いずれも3〜6秒）。
 - Claude 側の上限で予備の接続先（gpt-6.2-sol）へ自動で切り替わるかは未検証。追加利用の設定が理由でプラグインが自分で止めた場合は、切り替わらない。
 - 追加利用（extra usage）はオフのままにする。オンにすると、Opus の長文対応版などで請求が発生しうる。
 - モデル名・上限・料金は頻繁に変わる。週次の確認ジョブ「subscription-review」が変更案を出す。反映はユーザーの承認後に、設定スクリプトを直して再実行する形で行う。
 
 ## 確認
-- `hermes delegation config --show` に4つのルートが安い順に並んでいること。
+- `hermes delegation config --show` に5つのルート（`quick`・`standard`・`deep`・`fable`・`openai-backup`）が安い順に並んでいること。
 - `python3 ~/.hermes/scripts/quota-status.py` で両方の使用率が出ること。
 - Desktop 側も有効にし、チップの値・振替先と `$HERMES_HOME/cache/quota-routing-state.json` を見比べる。実際に別ルートへ振り替えた spawn は `$HERMES_HOME/logs/quota-routing.log` に残る（依頼文は記録しない）。
