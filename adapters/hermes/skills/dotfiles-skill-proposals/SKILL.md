@@ -19,7 +19,8 @@ Hermes の自動スキル改善や `skill_manage` が dotfiles の共有スキ�
 4. 採用または修正して採用と判断した内容を `patch` / `write_file` で正本に反映する。採否の判断と、ツールが編集時に求める承認は別である。
    - Hermes 固有の内容（Hermes のツール名や仕組みに依存）は、共有スキルではなく `adapters/hermes/skills/` 側のスキルか `instructions/hermes-instructions.md` に置く。
    - 共有スキルでは、他のエージェントでも通じる書き方にする（`skill_view` などの Hermes のツール名に依存しない）。
-5. 反映したら dotfiles で `commit` → `push`（`main`）する。報告ではどのリポジトリのどのブランチへ push したかを明記する。
+   - 提案ファイルの old_string・new_string をスクリプトで取り出すときは、見出しとフェンスの間に空行が入る形でも取れるか確かめ、取り出した件数が提案の「操作」の数と一致し、各 old_string が正本にちょうど1回あることを assert してから置き換える。件数 0 のまま進むと、何も変えずに「採用」と記録してしまう。
+5. 反映したら dotfiles で `commit` → `push`（`main`）する。`nothing to commit` が出たら反映できていないので、提案を `applied/` へ移さず、取り出し方から直す。報告ではどのリポジトリのどのブランチへ push したかを明記する。
 6. 処理した提案ファイルを `applied/` か `rejected/` へ移し、先頭の「状態」を `採用（<commit>）`／`修正して採用（<commit>）`／`見送り` に書き換える。
 
 ## 守ること
