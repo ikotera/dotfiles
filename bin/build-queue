@@ -1,0 +1,120 @@
+#!/bin/bash
+# build-queue: 重いビルドを Mac 全体で1本ずつに並べる。
+#
+# 複数のエージェント（Claude Code・Hermes・Codex 等）が別々のプロジェクトで同時に
+# ビルドすると、8 コア・メモリー 8GB の Mac では load average が 30 を超え、Hermes の
+# gateway などが応答できなくなる（2026-12-09 に発生）。OS のファイルロック（lockf）で
+# 順番待ちにし、ビルドの優先度も下げて、画面と常駐プロセスの応答を保つ。
+#
+# 使い方:
+#   cargo build ...            ~/.local/bin/cargo をこのファイルへの symlink にしておくと、
+#                              重いサブコマンドだけ自動で順番待ちになる（軽いものは素通し）
+#   build-queue run <cmd...>   任意のコマンドを順番待ちにして実行する（xcodebuild など）
+#   build-queue status         いま走っているビルドと、待っているビルドを表示する
+#
+# 環境変数:
+#   BUILD_QUEUE=0              順番待ちを使わずに素通しする
+#   BUILD_QUEUE_TIMEOUT=秒     待つ上限（既定 3600）。超えたら終了コード 75 で終わる
+#   BUILD_QUEUE_QOS=utility    優先度（taskpolicy -c の値。既定 utility）。background は
+#                              高効率コアだけを使うので画面への影響は最小だが、ビルドは遅い。
+#                              none で優先度を下げない
+#   BUILD_QUEUE_REAL_CARGO     本物の cargo の場所（既定 ~/.cargo/bin/cargo）
+#
+# ロックはプロセスが終わればカーネルが外すので、ビルドが落ちても残骸は残らない。
+
+set -u
+
+STATE_DIR="${BUILD_QUEUE_DIR:-$HOME/.cache/build-queue}"
+LOCK="$STATE_DIR/lock"
+HOLDER="$STATE_DIR/holder"
+TIMEOUT="${BUILD_QUEUE_TIMEOUT:-3600}"
+QOS="${BUILD_QUEUE_QOS:-utility}"
+REAL_CARGO="${BUILD_QUEUE_REAL_CARGO:-$HOME/.cargo/bin/cargo}"
+SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+NAME="$(basename "$0")"
+
+# cargo の引数から、順番待ちにするサブコマンドかどうかを判定する
+is_heavy_cargo() {
+  local a
+  while [ $# -gt 0 ]; do
+    a="$1"; shift
+    case "$a" in
+      +*) ;;                                   # +nightly など
+      --color|--config|-C|-Z) [ $# -gt 0 ] && shift ;;  # 値を取る全体オプション
+      -*) ;;
+      build|b|check|c|clippy|test|t|run|r|bench|doc|d|rustc|rustdoc|install|fix|miri|nextest|tauri|bundle|package|publish|llvm-cov|tarpaulin)
+        return 0 ;;
+      *) return 1 ;;
+    esac
+  done
+  return 1
+}
+
+holder_line() {
+  [ -f "$HOLDER" ] || return 1
+  local pid start cwd cmd
+  { IFS= read -r pid; IFS= read -r start; IFS= read -r cwd; IFS= read -r cmd; } < "$HOLDER"
+  kill -0 "$pid" 2>/dev/null || return 1
+  echo "pid $pid（$start 開始）$cwd で: $cmd"
+}
+
+# ロックを取った後に呼ばれる段。誰が走っているかを記録し、優先度を下げて本体を実行する
+if [ "${BUILD_QUEUE_HELD:-}" = acquire ]; then
+  export BUILD_QUEUE_HELD=1
+  printf '%s\n%s\n%s\n%s\n' "$$" "$(date '+%H:%M:%S')" "$PWD" "$*" > "$HOLDER" 2>/dev/null
+  case "$QOS" in
+    none|"") exec "$@" ;;
+    *) exec /usr/sbin/taskpolicy -c "$QOS" "$@" ;;
+  esac
+fi
+
+# コマンドを順番待ちにして実行する
+queued_exec() {
+  # すでにロックの内側（cargo が内側で cargo を呼んだ等）か、無効化されているなら素通し
+  if [ -n "${BUILD_QUEUE_HELD:-}" ] || [ "${BUILD_QUEUE:-1}" = 0 ] || [ ! -x /usr/bin/lockf ]; then
+    exec "$@"
+  fi
+  mkdir -p "$STATE_DIR"
+  # 先に走っているビルドがあれば知らせる（表示のための確認。排他は下の lockf が行う）
+  if ! /usr/bin/lockf -k -s -t 0 "$LOCK" /usr/bin/true; then
+    echo "build-queue: 別のビルドが走っているため順番を待ちます（最大 ${TIMEOUT} 秒。止まって見えても正常です）" >&2
+    local h; h="$(holder_line)" && echo "build-queue: 実行中 → $h" >&2
+  fi
+  BUILD_QUEUE_HELD=acquire /usr/bin/lockf -k -s -t "$TIMEOUT" "$LOCK" "$SELF" "$@"
+  local rc=$?
+  if [ $rc -eq 75 ] && ! /usr/bin/lockf -k -s -t 0 "$LOCK" /usr/bin/true; then
+    echo "build-queue: ${TIMEOUT} 秒待っても順番が来ませんでした。build-queue status で状況を確かめてください" >&2
+  fi
+  exit $rc
+}
+
+case "$NAME" in
+  cargo)
+    if is_heavy_cargo "$@"; then
+      queued_exec "$REAL_CARGO" "$@"
+    fi
+    exec "$REAL_CARGO" "$@"
+    ;;
+  *)
+    case "${1:-}" in
+      run)
+        shift
+        [ "${1:-}" = "--" ] && shift
+        [ $# -gt 0 ] || { echo "usage: build-queue run <cmd...>" >&2; exit 64; }
+        queued_exec "$@"
+        ;;
+      status)
+        if h="$(holder_line)"; then echo "実行中: $h"; else echo "実行中: なし"; fi
+        waiting="$(pgrep -fl "lockf -k -s -t [0-9]+ $LOCK " 2>/dev/null | sed -E "s#^([0-9]+) .*$LOCK [^ ]+ #  pid \1: #")"
+        n=0; [ -n "$waiting" ] && n="$(printf '%s\n' "$waiting" | wc -l | tr -d ' ')"
+        # 実行中の1本も lockf の子として見えるので、その分を引く
+        if holder_line >/dev/null 2>&1 && [ "$n" -gt 0 ]; then n=$((n - 1)); fi
+        echo "待ち: ${n} 本"
+        [ -n "$waiting" ] && { echo "（実行中を含む lockf の一覧）"; printf '%s\n' "$waiting"; }
+        ;;
+      *)
+        sed -n '2,24p' "$SELF" | sed 's/^# \{0,1\}//'
+        ;;
+    esac
+    ;;
+esac

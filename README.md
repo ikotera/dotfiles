@@ -23,9 +23,11 @@ dotfiles/
   policy/check_formatting.py     # 出力整形ルールの検査本体（ベンダ非依存）
   bin/
     sync.sh                 # ローカル(macOS)の自動同期
+    build-queue             # 重いビルドを Mac 全体で1本ずつに並べる（~/.local/bin/cargo と ~/.local/bin/build-queue から symlink）
     cloud_setup.sh          # クラウド環境: ~/.claude へ CLAUDE.md・instructions をリンクし、skill を実体化してコピー
     verify_cloud_setup.sh   # クラウドセッションでの動作確認
   zsh/.zshrc                # zsh 設定の正本（~/.zshrc から symlink。秘密は ~/.zshrc.local へ）
+  zsh/.zshenv               # 全ての zsh で読む設定の正本（~/.zshenv から symlink。~/.local/bin を ~/.cargo/bin より前に置く）
   cargo/config.toml         # ~/.cargo/config.toml の正本（中間成果物を ~/.cargo/build.noindex に集約）
   storage/storage-maintenance.sh  # 内蔵SSDの自動整理と容量レポート（launchd で1時間ごと）
   storage/com.ikotera.storage-maintenance.plist  # 上の launchd 設定の正本（~/Library/LaunchAgents へコピー）
@@ -64,7 +66,10 @@ ln -sfn ~/Github/dotfiles/instructions ~/.claude/instructions
 ln -sfn ~/Github/dotfiles/AGENTS.md ~/.codex/AGENTS.md
 ln -sfn ~/Github/dotfiles/instructions ~/.codex/instructions
 ln -sfn ~/Github/dotfiles/zsh/.zshrc ~/.zshrc
+ln -sfn ~/Github/dotfiles/zsh/.zshenv ~/.zshenv
 ln -sfn ~/Github/dotfiles/cargo/config.toml ~/.cargo/config.toml
+ln -sfn ~/Github/dotfiles/bin/build-queue ~/.local/bin/build-queue   # ビルドの順番待ち
+ln -sfn ~/Github/dotfiles/bin/build-queue ~/.local/bin/cargo         # cargo の重いサブコマンドを自動で順番待ちにする
 ln -sfn ~/Github/dotfiles/bin/agent-reach-patch.py ~/.local/bin/agent-reach-patch   # Agent Reach を使う場合
 bash ~/Github/dotfiles/adapters/hermes/setup.sh   # Hermes を使う場合（何度実行してもよい）
 ```
@@ -72,6 +77,8 @@ bash ~/Github/dotfiles/adapters/hermes/setup.sh   # Hermes を使う場合（何
 内蔵SSDの自動整理（`storage/storage-maintenance.sh`）は launchd から1時間ごとに起動する（`cp storage/com.ikotera.storage-maintenance.plist ~/Library/LaunchAgents/ && launchctl bootout gui/$(id -u)/com.ikotera.storage-maintenance; launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.ikotera.storage-maintenance.plist`）。消すのは再ビルドで戻るものだけ。毎回、空きが40GB未満なら cargo build-dir を古い順に空き80GBまで消す（30分以内に使ったものは残す）。1日1回（cargo・rustc が動いていないとき）、14日未使用か20GB超の build-dir、使い捨てフォルダ（Hermes の scratch・TMPDIR）由来で2日未使用の build-dir、30日未使用の `target` を消す。ログは `~/Library/Logs/storage-maintenance/storage.log`、空きが40GB未満なら通知する。
 
 macOS 27.0 以降、`~/Library/Metadata/CoreSpotlight/DocumentProcessing/PipelineStorage/Embedding/Journals` が処理されずに毎日 100MB 前後ずつ増える。月1回程度 `storage/spotlight-monitor.sh` を手動で実行して容量・日別増加・目安（15GB）への到達予測を確認し、履歴は `~/Library/Logs/storage-maintenance/spotlight-history.csv` に残る。目安を超えたら CoreSpotlight のリセットを検討する。
+
+ビルドの順番待ち（`bin/build-queue`）は、複数のエージェントが別々のプロジェクトで同時にビルドして Mac 全体が応答しなくなるのを防ぐ（2026-12-09、Rust のビルド2本が重なって load average が 30 を超え、Hermes の gateway につながらなくなった）。`~/.local/bin/cargo` をこのスクリプトへの symlink にしてあり、`build`・`test`・`check`・`clippy`・`run` 等の重いサブコマンドだけを macOS 標準の `lockf` で1本ずつに並べ、`taskpolicy -c utility` で優先度を下げて本物の `~/.cargo/bin/cargo` を実行する（`fmt`・`metadata`・`--version` 等は素通し）。ロックはプロセスが終わればカーネルが外すので、残骸は残らない。cargo 以外は `build-queue run <コマンド>`、状況は `build-queue status`。`BUILD_QUEUE=0` で素通し、`BUILD_QUEUE_TIMEOUT`（既定 3600 秒）で待つ上限、`BUILD_QUEUE_QOS`（既定 `utility`。`background` は高効率コアだけを使う）で優先度を変えられる。PATH を引き継がずに起動した bash（`env -i bash -c` 等）は `~/.cargo/bin/cargo` を直接拾うため、順番待ちにならない。
 
 API キー等の秘密やマシン固有の設定は、git 管理外の `~/.zshrc.local`（`chmod 600`）に書く。`~/.zshrc` の末尾で存在すれば読み込まれる。
 
