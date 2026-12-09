@@ -73,7 +73,17 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-codesign --force --deep --sign - "$APP"
+# 署名: キーチェーンに署名用の証明書があればそれで署名する。アドホック署名（"-"）だと、キーチェーンの
+# 「常に許可」やプライバシーの許可（TCC）がビルドごとのハッシュに結び付き、作り直すたびに許可を聞き直される。
+# 証明書で署名すると、許可は「バンドル ID ＋ 証明書」に結び付き、版を上げても保たれる。
+# SIGN_IDENTITY で指定でき、無ければ「Apple Development」の証明書を探す。どれも無ければアドホックに戻す。
+IDENTITY="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/.*"\(Apple Development: [^"]*\)".*/\1/p' | head -1)}"
+if [[ -z "$IDENTITY" ]]; then
+  echo "    注意: 署名用の証明書が無いためアドホックで署名する（作り直すたびにキーチェーン等の許可が要る）"
+  IDENTITY="-"
+fi
+echo "==> 署名: $IDENTITY"
+codesign --force --deep --sign "$IDENTITY" "$APP"
 codesign --verify --deep --strict "$APP"
 echo "==> 作成: ${APP}（$(du -sh "$APP" | cut -f1)）"
 

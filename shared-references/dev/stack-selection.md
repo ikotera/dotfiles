@@ -50,5 +50,5 @@
 ## macOS アプリにする
 
 - `templates/scripts/bundle.sh` で `.app` を作り、`--install` で `/Applications` に入れる（`[[Rust製GUIアプリのアプリバンドル化]]`）。アイコンは `templates/scripts/make_icon.swift` で SF Symbols を使って描く。
-- 署名はアドホック（この Mac で使うため）。ほかの Mac に配るには Developer ID での署名と公証が要る。
+- 署名は、キーチェーンに署名用の証明書（「Apple Development」等）があればそれを使い、無ければアドホックにする（`bundle.sh` が自動で選ぶ）。アドホックだと、作り直すたびにキーチェーンやプライバシーの許可を聞き直される（`[[証明書署名によるキーチェーン許可の保持]]`）。キーチェーン・画面収録・アクセシビリティ等の許可を使うアプリは、最初から証明書で署名する。ほかの Mac に配るには Developer ID での署名と公証が要る。
 - Finder から起動したアプリは PATH が最小なので、外部コマンドは `/opt/homebrew/bin` 等も探す。
