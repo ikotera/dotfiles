@@ -110,7 +110,7 @@ case "$NAME" in
         # 実行中の1本も lockf の子として見えるので、その分を引く
         if holder_line >/dev/null 2>&1 && [ "$n" -gt 0 ]; then n=$((n - 1)); fi
         echo "待ち: ${n} 本"
-        [ -n "$waiting" ] && { echo "（実行中を含む lockf の一覧）"; printf '%s\n' "$waiting"; }
+        if [ -n "$waiting" ]; then echo "（実行中を含む lockf の一覧）"; printf '%s\n' "$waiting"; fi
         ;;
       *)
         sed -n '2,24p' "$SELF" | sed 's/^# \{0,1\}//'
