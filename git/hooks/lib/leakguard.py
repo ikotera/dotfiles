@@ -487,6 +487,7 @@ def pre_push(remote, url):
         return 0
     data = sys.stdin.read()
     bad = []
+    matcher = Matcher(load_patterns())
     zero = re.compile(r"^0+$")
     for line in data.splitlines():
         p = line.split()
@@ -498,15 +499,17 @@ def pre_push(remote, url):
             rc, _ = git("cat-file", "-e", remote_sha)
             if rc == 0:
                 rng = [f"{remote_sha}..{local_sha}"]
-        rc, out = git("log", "--format=%h %ae %ce", *rng)
+        # 他人（upstream の作者・dependabot 等）の commit は止めない。
+        # 止めるのは、作者・コミッターの名前やメールに本人の個人情報が入った commit だけ。
+        rc, out = git("log", "--format=%h%x00%an <%ae>%x00%cn <%ce>", *rng)
         for l in out.decode("utf-8", "replace").splitlines():
-            h, ae, ce = (l.split(" ") + ["", ""])[:3]
-            if ae.lower() != NOREPLY or ce.lower() != NOREPLY:
+            h, a, c = (l.split("\x00") + ["", ""])[:3]
+            if matcher.kinds(a) or matcher.kinds(c):
                 bad.append(h)
     if bad:
-        eprint("leakguard: noreply 以外のメールで作られた commit を ikotera/* へ push しようとしています。")
+        eprint("leakguard: 作者・コミッター欄に個人情報（実名・個人のメール）が入った commit を ikotera/* へ push しようとしています。")
         eprint("  対象: " + " ".join(bad[:20]) + (" …" if len(bad) > 20 else ""))
-        eprint(f"  user.email を {NOREPLY} にして作り直してください（push 済みの履歴は書き換えない）。")
+        eprint(f"  git config user.name ikotera と user.email {NOREPLY} にして作り直してください（push 済みの履歴は書き換えない）。")
         return 1
     return 0
 

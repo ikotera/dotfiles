@@ -23,7 +23,7 @@
 | 3. 作者・コミッターのメールが `12778786+ikotera@users.noreply.github.com` か | 拒否 | 検査しない |
 | 4. 新しく追加される画像・PDF・Office 文書・アーカイブ・音声動画・DB・5MB 超・`.env`・鍵・証明書 | 拒否（`ALLOW_BINARY=1` で許可） | 警告のみ |
 | commit-msg: メッセージの個人情報・絶対パス | 拒否 | 検査しない |
-| pre-push: push する commit の作者・コミッターのメール（push 先 URL が ikotera/* のとき） | 拒否 | 検査しない |
+| pre-push: push する commit の作者・コミッター欄に本人の実名・個人のメールが入っていないか（push 先 URL が ikotera/* のとき。upstream の作者や dependabot など他人の commit は止めない） | 拒否 | 検査しない |
 
 検出パターンの値は**このリポジトリに書かない**（公開なので、書くとそれ自体が流出になる）。フックが実行時に次から作る。
 
