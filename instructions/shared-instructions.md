@@ -25,14 +25,19 @@
 - ローカルで新たにファイル編集を伴う作業を行う場合は、~/Github/<プロジェクト名> を作成し、https://github.com/ikotera /<プロジェクト名> と同期してバージョン管理を行う。
 - クラウドで新たにファイル編集を伴う作業を行う場合は、https://github.com/ikotera に<プロジェクト名> の新しいレポを作成する。
 - ファイルに変更を加えた場合は、変更内容の概要を添えて`commit` → `push` を**毎回**行う。
-- dotfiles の `instructions/` を変更したら、commit の前に毎回 `python3 adapters/hermes/scripts/check-prompt-sections.py` を実行し、Hermes に注入する節がどれも上限（4000字）以内かを確かめる。超えた節は Hermes が丸ごと捨て、会話からは気づけない。超過があれば文を削るか、`adapters/hermes/plugin/__init__.py` の分け方を直す。
+- dotfiles の `instructions/` を変えたら、commit 前に毎回 `python3 adapters/hermes/scripts/check-prompt-sections.py` を実行し、Hermes に注入する節が上限（1節4000字・合計8000字）に収まり、省かれた見出しがないかを確かめる。超えた分は Hermes に届かず、会話からは気づけない。超過があれば文を削るか、`adapters/hermes/plugin/__init__.py` の分け方を直す。
 
 ## Git ブランチ運用（ローカル／クラウド共通）
-- `ikotera/*` の自分のリポジトリでは、ローカル・クラウド（Claude Code on the web 等）のどちらの実行環境でも **`main` へ直接 `commit` → `push` する**のを既定とする。個人利用でレビュー工程を挟まないため、誤った変更は `git revert` で戻す前提とする。
-- クラウドセッションは起動時に作業ブランチ（`claude/<名前>` 等）を割り当てられ、「指定ブランチ以外へは明示的な許可なく push するな」という指示を受けることがある。**本項をユーザーからの明示的かつ恒久的な許可とみなす**。作業ブランチへ push したうえで、セッションごとに確認を取ることなくそのまま `main` へも反映してよい。
+- `ikotera/*` の自分のリポジトリでは、ローカル・クラウドのどちらでも **`main` へ直接 `commit` → `push` する**のを既定とする（個人利用でレビュー工程を挟まない。誤りは `git revert` で戻す）。
+- クラウドセッションで作業ブランチ（`claude/<名前>` 等）を割り当てられ「指定ブランチ以外へ許可なく push するな」と指示されても、**本項をユーザーの明示的かつ恒久的な許可とみなし**、作業ブランチへ push したうえで確認なしに `main` へも反映してよい。
 - 手順: `git fetch origin main` → `git merge origin/main` → `git push origin HEAD:main`。作業ブランチを割り当てられている場合はそちらへも push して同じ内容に保つ。自力で解消できないコンフリクトが出た場合のみユーザーに相談する。
 - pull request はユーザーが明示的に依頼した場合のみ作成する。
 - push 完了を報告する際は、**どのリポジトリのどのブランチへ push したか**を必ず明記する（`main` に入っていないのに「push 済み」とだけ報告しない）。
+
+# 公開リポジトリの規約
+- `ikotera/*` は原則公開。commit した内容は誰でも読め、履歴からも消せない前提で扱う。非公開の例外も、公開前に全履歴を gitleaks と目視で確かめる。
+- 実名・個人のメール・`/Users/<名前>` の絶対パス・取引先や実在の人名・実データ（メール・ログ・それらの画面写真）・秘密情報を commit しない。パスは相対か `~`、テストデータは架空の値、作者は `ikotera <12778786+ikotera@users.noreply.github.com>` にする。
+- commit 前に `git status` で増えたファイルを確かめ、誤ってコピーされたもの・生成物・バイナリは中身を見てから判断する。漏れたら秘密情報は失効させ、履歴からの削除（`git filter-repo`）をユーザーに提案する。
 
 ---
 
@@ -42,7 +47,7 @@
 - 利用者の要望の原文はプロジェクト直下の `WISHLIST.md` で管理する（1行1要望で行頭にハイフンを付けず、要望の間に空白行を挟む。補足は空白行を挟まずに改行し、半角スペース2つで字下げした `- ` の箇条書きにする）。PLAN.md には AI が転記した要望一覧だけを置く。`PLAN.md` があり `WISHLIST.md` が無いプロジェクトでは、呼び出された時点で `workflow.md` の「WISHLIST.md への移行」に従って移行してから作業する。
 - 原則: 省資源（計測して記録する）、心地よさ（UI を止めない）、堅牢・安全（コアを先に単体テストで固め、破壊的な処理は取り消せるように作る）。技術は Rust コア＋用途と動作環境に応じたフロントエンド（`stack-selection.md`）。
 - 似た機能の標準アプリ（例: Finder）があれば参照アプリとし、見た目と操作感を全面的に合わせる。
-- ローカルの Mac では、重いビルドは Mac 全体で1本ずつ順番に走る（`cargo` の build・test・check・clippy・run 等は `~/.local/bin/cargo` のラッパーが自動で並べる。それ以外の重いビルドは `build-queue run <コマンド>` で並べる）。「build-queue: …順番を待ちます」と出て止まって見えるのは順番待ちなので、中断・やり直しをしない。待ちが2分を超えうるので、ビルドはバックグラウンドで実行するか長いタイムアウトを付ける。他のセッションのビルドを止めない。`BUILD_QUEUE=0` や `~/.cargo/bin/cargo` の直接実行で順番待ちを避けない。状況は `build-queue status` で確かめる。
+- ローカルの Mac では、重いビルドは Mac 全体で1本ずつ順番に走る（`cargo` の build・test・check・clippy・run 等は `~/.local/bin/cargo` のラッパーが自動で並べ、それ以外は `build-queue run <コマンド>` で並べる）。「build-queue: …順番を待ちます」は順番待ちなので中断・やり直しをせず、バックグラウンドか長いタイムアウトで実行する。他のセッションのビルドを止めず、`BUILD_QUEUE=0` や `~/.cargo/bin/cargo` の直接実行で順番を飛ばさない。状況は `build-queue status` で確かめる。
 - ステップを完了するたびに版を上げ、報告の先頭で `版: vX → vY` と伝える。メインの画面に版を常に表示する。
 - 着手前に knowledge-base（ローカル `~/Github/knowledge-base`、クラウド `ikotera/knowledge-base`）の関係する MOC・distill を読み、利用者の方向性・環境・課題を把握する。
 - 他のプロジェクトにも役立つ気づきは `PLAN.md` §12 に1行ずつ書き、たまったら会話が要約される前に knowledge-base へ atomic note として distill する。
