@@ -41,7 +41,8 @@
 
 - 画像などの追加: 中身に個人情報・実データが写っていないかを確かめ、その commit だけ `ALLOW_BINARY=1 git commit ...`。個人情報・秘密情報の検査はこの場合も行う
 - gitleaks の誤検出: その行に `gitleaks:allow` を書くか、`.gitleaksignore` に表示された Fingerprint を足す
-- 個人情報が正当に現れる非公開リポジトリ（履歴書など）: `git config --local leakguard.scope other` でそのリポジトリを「それ以外」の扱いにする（`own` にすると、origin が他人でも厳しく検査する）
+- 公開しない非公開リポジトリ（knowledge-base・career・personal-assistant など）: `git config --local leakguard.scope off` で検査を全部外す（リポジトリ固有のフックへの中継は続く）。利用者の方針で、非公開リポジトリは検査しない。新しく非公開リポジトリを作ったときも同じ設定にする。公開に切り替える前には必ず `git config --local --unset leakguard.scope` で外す。
+- 秘密情報（gitleaks）の検査だけ残したい場合: `git config --local leakguard.scope other` でそのリポジトリを「それ以外」の扱いにする（`own` にすると、origin が他人でも厳しく検査する）
 
 `git commit --no-verify`（`-n`）や `git push --no-verify` は、すべての検査とリポジトリ固有のフックを飛ばす。**エージェントは使わない**。ユーザーが明示的に指示したときだけ使う。
 

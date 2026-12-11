@@ -518,6 +518,10 @@ def main(argv):
     if len(argv) < 2:
         return 0
     cmd = argv[1]
+    # 公開しない非公開リポジトリは `git config leakguard.scope off` で検査を全部外す
+    # （リポジトリ固有のフックへの中継は dispatch.sh が続ける）。公開する前に必ず外すこと。
+    if git_text("config", "--get", "leakguard.scope") == "off":
+        return 0
     if cmd == "pre-commit":
         return pre_commit()
     if cmd == "commit-msg" and len(argv) >= 3:
