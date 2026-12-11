@@ -142,6 +142,16 @@ ditto -x -k ~/.hermes/cache/scratch/dl/*/<アプリ名>.app.zip ~/.hermes/cache/
    - `gh run download` は curl 系の取得で、通常は隔離属性が付かない見込みだが、付いていると Gatekeeper が止めるので外す（付いていなければ何も起きない。未検証）。
    - Apple Silicon の arm64 実行ファイルは署名が無いと起動しない。`scripts/bundle.sh` が署名していればそのまま使えるが、`.app` を zip に詰め直した後の再署名は `--deep` の ad-hoc で十分（署名が既にあれば `--force` で上書き）。
 
+**手元のキーチェーンに Apple Development 証明書があるとき（既定の手順）**: Actions の成果物を入れ替える前に、手元でその証明書で署名し直す。ビルドは Actions、署名だけ手元という分担になり、識別が「Team ID ＋バンドル ID」で一定になるので、入れ替えのたびに TCC 許可が外れない見込み（mouse-dict-ocr で、手元ビルドの版がこの証明書で署名されていたことを確認。入れ替え後に許可が残るかは次の更新で確かめる）。
+
+```sh
+ID=$(security find-identity -v -p codesigning | awk 'NR==1{print $2}')   # 証明書のハッシュ（名前に実名が入るのでハッシュを使う）
+codesign --force --deep --sign "$ID" "<展開先>/<アプリ名>.app"
+codesign --verify --deep --strict "<展開先>/<アプリ名>.app"
+```
+
+古い版は削除せず `~/Backups/` へ移してから置き換える。2026-12-11 の実測では、`gh run download` で取得した zip を展開した `.app` に隔離属性は付いていなかった。
+
 **ad-hoc 署名の注意**: ad-hoc 署名（`-s -`）はコードの識別（designated requirement）が「そのビルドのハッシュ」になり、ビルドごとに変わる。そのため macOS が別のアプリとみなし、**画面収録・アクセシビリティ・フルディスクアクセスなどの TCC 許可が、入れ替えのたびに外れうる**。対策（いずれも未検証。実際の挙動は個別に確かめる）:
 
 - 自己署名の証明書をキーチェーンに作り、手元で `codesign --force --deep -s "<証明書名>"` で署名し直す。証明書が同じなら識別（Team ID なしでも certificate leaf を含む要件）が揃い、許可が残る見込み。署名は手元のコマンド1つなので、重いビルドは Actions のまま、署名だけを手元で行える。証明書の秘密鍵はリポジトリにも Actions にも置かない。
