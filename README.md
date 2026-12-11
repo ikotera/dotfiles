@@ -47,7 +47,8 @@ file-classifier（Rust＋GPUI 製のファイラー）の進め方を一般化�
 | `versioning.md` | ステップ単位の SemVer、メイン画面への版の表示、`bump_version.sh` |
 | `stack-selection.md` | Rust コア＋フロントエンド（SwiftUI・GPUI・Tauri 等）の選び方、ワークスペースの決まりごと |
 | `macos-look-and-feel.md` | 参照アプリ（Finder 等）に合わせるためのチェック項目 |
-| `templates/` | `PLAN.md`・`WISHLIST.md`・`AGENTS.md`・`CLAUDE.md`・`Cargo.toml`・`gitignore`（直下だけ許可制）・`LICENSE-MIT`・`LICENSE-APACHE`・`scripts/`（`bump_version.sh`・`bundle.sh`・`make_icon.swift`） |
+| `public-repo-and-ci.md` | 公開リポジトリの安全策（三層）、非公開から公開への切り替え手順、GitHub Actions でのビルド・成果物の入れ替え・公開リポジトリでの安全な書き方 |
+| `templates/` | `PLAN.md`・`WISHLIST.md`・`AGENTS.md`・`CLAUDE.md`・`Cargo.toml`・`gitignore`（直下だけ許可制）・`LICENSE-MIT`・`LICENSE-APACHE`・`build-macos.yml`（Actions の雛形）・`scripts/`（`bump_version.sh`・`bundle.sh`・`make_icon.swift`） |
 
 ## CLAUDE.md と AGENTS.md の関係
 

@@ -37,7 +37,7 @@
 1. **knowledge-base を調べる**（下の「C. knowledge-base の使い方」）。関係する MOC・distill・atomic note を読み、利用者の環境・好み・過去の失敗を把握する。
 2. **目的と対象範囲を利用者と合意する**。似た機能の標準アプリ（参照アプリ）があるかを確認する。
 3. **技術を選ぶ**（`stack-selection.md`）。コアは Rust を既定とし、フロントエンドを用途と環境から選ぶ。迷ったら S0 で計測して決める。
-4. **リポジトリを作る**: `~/Github/<project>` を作り、`gh repo create ikotera/<project> --private --source . --push` 等で GitHub と同期する（公開するかは利用者に確認）。後で公開する前提で、最初の commit から共通の Git フック（`<dotfiles>/git/hooks/`、`git/install.sh` で有効化）を通し、作者は noreply にする。
+4. **リポジトリを作る**: `~/Github/<project>` を作り、`gh repo create ikotera/<project> --private --source . --push` 等で GitHub と同期する（公開するかは利用者に確認）。後で公開する前提で、最初の commit から共通の Git フック（`<dotfiles>/git/hooks/`、`git/install.sh` で有効化）を通し、作者は noreply にする。非公開から公開へ切り替える手順と、GitHub Actions でビルドする方針・公開リポジトリでの安全な書き方は `public-repo-and-ci.md`。
 5. **テンプレートを置く**:
 
    | テンプレート | 置き先 | 置き換えるもの |
@@ -50,6 +50,7 @@
    | `gitignore` | `.gitignore` | 直下だけ許可制。直下に置くファイル・フォルダ（`ui/`・`package.json` 等）を `!/名前` で足す |
    | `LICENSE-MIT`・`LICENSE-APACHE` | `LICENSE-MIT`・`LICENSE-APACHE` | `<年>`（`Cargo.toml` の `license = "MIT OR Apache-2.0"` と合わせる） |
    | `scripts/bump_version.sh` | `scripts/bump_version.sh` | なし |
+   | `build-macos.yml` | `.github/workflows/build-macos.yml` | `APP_NAME`（macOS の Rust アプリ。重いビルドを Actions で行う。`public-repo-and-ci.md`） |
    | `scripts/bundle.sh`・`scripts/make_icon.swift` | `scripts/` | アプリ名・バンドル ID・GUI のクレート名（macOS アプリの場合。アプリ化の段階で置けばよい） |
 
 6. **PLAN.md の §1〜§6 を書き、空の `WISHLIST.md` を置いて利用者に渡す**。この時点では実装ステップ（§8）を設計しない。
@@ -66,13 +67,13 @@
 3. **割り当てる**: 要望を §8.2 のステップに割り当て、状態を「計画済」にする。要望の例と実装が食い違いそうな所、決めきれない所は §9 に Q として書き、必要なら着手前に聞く。
 4. **実装する**: コアから先に作り、単体テストを書く。GUI は参照アプリに合わせる。
 5. **確かめる**:
-   - 単体テスト・clippy（`cargo test`、`cargo clippy --all-targets`）。GUI のクレートも `-p` を付けてビルドする。
+   - 単体テスト・clippy（`cargo test`、`cargo clippy --all-targets`）。手元は対象クレートの小さな確認に留め、全体テスト・リリースビルドは Actions に任せる（`public-repo-and-ci.md`）。GUI のクレートも `-p` を付けてビルドする。
    - 画面の自動操作（macOS: `[[macOS GUIアプリの自動操作テスト]]`）で、要望どおりに動くか、参照アプリと見た目が揃っているかを見る。
    - 性能に関わる変更なら、§11 の項目を計測して追記する。上限を超えたら報告する。
 6. **PLAN.md を更新する**: §7.3 の状態とステップ、§8.2 のステップ行（【完了】と次の版）、§8 のステップごとの詳細の節（画面・操作・制限・推測の明記）、関係する過去の節への追記、§10 の版の履歴、§11 の計測値、§12 の気づきの台帳。
 7. **版を上げて commit する**（ステップ完了時。`versioning.md`）: 実装の変更を `git add` してから `scripts/bump_version.sh minor "S<n>: <要約>（R-xxx〜R-yyy）"` を実行する。版の更新・PLAN.md・実装が1つの commit（`v<版>: S<n>: …`）にまとまり、タグ `v<版>` が付く。
 8. **push する**: `git push origin main --follow-tags`（タグも送る）。
-9. **入れ替える**: 実行できるアプリ・ツール（macOS の `.app`、CLI）なら、利用者が使う場所の古い版を新しい版に置き換えるところまで行う（macOS アプリは `/Applications`。プロジェクトの AGENTS.md・PLAN にある入れ替えの手順、例: `scripts/bundle.sh --install`・`npm run install:app`）。起動中のアプリは終了させてよいが、置き換えたことと、再起動が要ることを報告に書く。利用者が「入れ替えない」と言ったとき、クラウドの実行環境、入れ替えの手順がまだ無いときは行わず、その旨を報告する。複数のステップを続けて実装する回は、最後のステップの後に1回だけ入れ替える。
+9. **入れ替える**: 実行できるアプリ・ツール（macOS の `.app`、CLI）なら、利用者が使う場所の古い版を新しい版に置き換えるところまで行う（macOS アプリは `/Applications`。プロジェクトの AGENTS.md・PLAN にある入れ替えの手順、例: `scripts/bundle.sh --install`・`npm run install:app`）。起動中のアプリは終了させてよいが、置き換えたことと、再起動が要ることを報告に書く。利用者が「入れ替えない」と言ったとき、クラウドの実行環境、入れ替えの手順がまだ無いときは行わず、その旨を報告する。重いビルド（リリースビルド・`.app` の組み立て）は手元で走らせず、GitHub Actions の成果物を使う: push 後に `gh run watch`・`gh run download` で取得し、`/Applications` の古い版を置き換える（隔離属性の除去・ad-hoc 署名と、署名が変わると画面収録などの許可が外れうる点は `public-repo-and-ci.md` の「3.4」）。Actions を設定していない間は、プロジェクトの手順を build-queue 経由で行う。複数のステップを続けて実装する回は、最後のステップの後に1回だけ入れ替える。
 10. **報告する**（下の書式）。
 11. **知識の循環**: 台帳が溜まっていれば distill する（下の「D」）。
 

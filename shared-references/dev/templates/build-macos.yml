@@ -1,0 +1,73 @@
+# macOS の Rust アプリ向け GitHub Actions ワークフローの雛形。
+# 置き先: <project>/.github/workflows/build-macos.yml （手順と方針: shared-references/dev/public-repo-and-ci.md）
+# 置き換えるもの: APP_NAME（.app の名前。scripts/bundle.sh の NAME と合わせる）。
+#
+# action のバージョンは 2026-12-11 に `gh api repos/<owner>/<repo>/releases/latest` で確認したメジャー版。
+# 供給網攻撃への備えを強めるときは、タグをコミット SHA に固定する:
+#   gh api repos/actions/checkout/commits/v7 --jq .sha   # 得た SHA を `uses: actions/checkout@<SHA> # v7` の形で書く
+# （Dependabot の github-actions 更新を有効にすると SHA の更新を自動で提案してくれる）
+name: build-macos
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "LICENSE*"
+      - ".gitignore"
+    tags: ["v*"]
+
+# 既定は読み取りだけ。書き込みが要るジョブにだけ、そのジョブの中で足す
+permissions:
+  contents: read
+
+# 同じ ref の古い実行は取り消す
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  APP_NAME: "<project>"
+
+jobs:
+  build:
+    runs-on: macos-latest # Apple Silicon（arm64）。公開リポジトリでは無料
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@stable # このリポジトリはタグではなくブランチ（stable）で版を選ぶ運用
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: テスト
+        run: cargo test --workspace --locked
+
+      - name: リリースビルド
+        run: cargo build --release --locked
+
+      # パッケージング: scripts/bundle.sh があれば .app を組み立て、無ければバイナリをそのまま使う。
+      # upload-artifact は実行権限を保持しないため、ditto で zip にしてから上げる。
+      - name: パッケージング
+        run: |
+          mkdir -p out
+          if [ -x scripts/bundle.sh ]; then
+            scripts/bundle.sh
+            ditto -c -k --sequesterRsrc --keepParent "dist/${APP_NAME}.app" "out/${APP_NAME}.app.zip"
+          else
+            cp "target/release/${APP_NAME}" out/
+            tar -C out -czf "out/${APP_NAME}-macos-arm64.tar.gz" "${APP_NAME}"
+            rm "out/${APP_NAME}"
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.APP_NAME }}-macos-arm64-${{ github.sha }}
+          path: out/*
+          retention-days: 7
+          if-no-files-found: error
