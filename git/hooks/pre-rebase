@@ -1,0 +1,3 @@
+#!/bin/sh
+# 共通の入口へ渡す（詳細は README.md）
+exec "$(dirname "$0")/lib/dispatch.sh" pre-rebase "$@"

@@ -3,7 +3,7 @@
 Claude Code / Codex CLI / Gemini CLI / Hermes Agent 間で共有する AI エージェント設定（指示書・skills・フック等）の正本。
 各マシンの設定ファイルからシンボリックリンクで参照し、Claude Code のクラウドセッションには環境設定のセットアップスクリプトで配信する。
 
-**このリポジトリは公開**。秘密情報（トークン・鍵・個人情報）を置かないこと。自動同期（`bin/sync.sh`）はトークン様の文字列を検知するとコミットを中止する。
+**このリポジトリは公開**。秘密情報（トークン・鍵・個人情報）を置かないこと。自動同期（`bin/sync.sh`）はトークン様の文字列を検知するとコミットを中止する。共通の Git フック（`git/hooks/`）も、個人情報・絶対パス・秘密情報・画像などの追加を commit 時に止める。
 
 ## ディレクトリ構成
 
@@ -28,6 +28,8 @@ dotfiles/
     verify_cloud_setup.sh   # クラウドセッションでの動作確認
   zsh/.zshrc                # zsh 設定の正本（~/.zshrc から symlink。秘密は ~/.zshrc.local へ）
   zsh/.zshenv               # 全ての zsh で読む設定の正本（~/.zshenv から symlink。~/.local/bin を ~/.cargo/bin より前に置く）
+  git/hooks/                # 全リポジトリ共通の Git フック（個人情報・秘密情報・意図しないファイルの流出防止）。詳細は git/hooks/README.md
+  git/install.sh            # git config --global core.hooksPath を git/hooks に設定（何度実行してもよい）
   cargo/config.toml         # ~/.cargo/config.toml の正本（中間成果物を ~/.cargo/build.noindex に集約）
   storage/storage-maintenance.sh  # 内蔵SSDの自動整理と容量レポート（launchd で1時間ごと）
   storage/com.ikotera.storage-maintenance.plist  # 上の launchd 設定の正本（~/Library/LaunchAgents へコピー）
@@ -45,7 +47,7 @@ file-classifier（Rust＋GPUI 製のファイラー）の進め方を一般化�
 | `versioning.md` | ステップ単位の SemVer、メイン画面への版の表示、`bump_version.sh` |
 | `stack-selection.md` | Rust コア＋フロントエンド（SwiftUI・GPUI・Tauri 等）の選び方、ワークスペースの決まりごと |
 | `macos-look-and-feel.md` | 参照アプリ（Finder 等）に合わせるためのチェック項目 |
-| `templates/` | `PLAN.md`・`WISHLIST.md`・`AGENTS.md`・`CLAUDE.md`・`Cargo.toml`・`gitignore`・`scripts/`（`bump_version.sh`・`bundle.sh`・`make_icon.swift`） |
+| `templates/` | `PLAN.md`・`WISHLIST.md`・`AGENTS.md`・`CLAUDE.md`・`Cargo.toml`・`gitignore`（直下だけ許可制）・`LICENSE-MIT`・`LICENSE-APACHE`・`scripts/`（`bump_version.sh`・`bundle.sh`・`make_icon.swift`） |
 
 ## CLAUDE.md と AGENTS.md の関係
 
@@ -68,6 +70,7 @@ ln -sfn ~/Github/dotfiles/instructions ~/.codex/instructions
 ln -sfn ~/Github/dotfiles/zsh/.zshrc ~/.zshrc
 ln -sfn ~/Github/dotfiles/zsh/.zshenv ~/.zshenv
 ln -sfn ~/Github/dotfiles/cargo/config.toml ~/.cargo/config.toml
+bash ~/Github/dotfiles/git/install.sh   # 共通の Git フック（core.hooksPath。既に別の値があれば上書きしない）
 ln -sfn ~/Github/dotfiles/bin/build-queue ~/.local/bin/build-queue   # ビルドの順番待ち
 ln -sfn ~/Github/dotfiles/bin/build-queue ~/.local/bin/cargo         # cargo の重いサブコマンドを自動で順番待ちにする
 ln -sfn ~/Github/dotfiles/bin/agent-reach-patch.py ~/.local/bin/agent-reach-patch   # Agent Reach を使う場合

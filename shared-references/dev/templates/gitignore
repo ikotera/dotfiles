@@ -1,3 +1,34 @@
+# ---- 直下だけ許可制（ホワイトリスト） ----
+# 目的: 直下に置いた想定外のファイル（画面キャプチャ・実データ・ログ・生成物・作業メモ）を誤って commit・公開しないため、
+# リポジトリ直下はここで許可した名前だけを追跡する（サブフォルダの中は通常どおり）。
+# 直下に新しいファイル・フォルダを追加するときは、ここに `!/名前`（フォルダは `!/名前/`）を足す。
+/*
+!/.gitignore
+!/.github/
+!/AGENTS.md
+!/CLAUDE.md
+!/PLAN.md
+!/WISHLIST.md
+!/README.md
+!/LICENSE-MIT
+!/LICENSE-APACHE
+!/THIRD_PARTY_NOTICES.md
+!/Cargo.toml
+!/Cargo.lock
+!/rust-toolchain.toml
+!/src/
+!/crates/
+!/scripts/
+!/docs/
+# Tauri・Web のフロントエンドを使う場合に足すもの（例）:
+# !/ui/
+# !/package.json
+# !/package-lock.json
+
+# ---- 許可した中で無視するもの ----
+# 要望の説明に使う画面キャプチャなど、公開しない手元の資料（WISHLIST.md から相対パスで参照する）
+/.private/
 /target
 /dist
 .DS_Store
+node_modules/

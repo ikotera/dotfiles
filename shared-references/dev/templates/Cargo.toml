@@ -10,7 +10,7 @@ default-members = ["crates/<p>-core", "crates/<p>-mac", "crates/<p>-cli"]
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.95"
-license = "MIT"
+license = "MIT OR Apache-2.0"
 
 [workspace.lints.rust]
 # OS の API を呼ぶモジュールだけ #![allow(unsafe_code)] とし、理由を書く

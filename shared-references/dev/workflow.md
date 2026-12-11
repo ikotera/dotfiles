@@ -17,6 +17,7 @@
   ```
 
 - 原文は AI が書き換えない。チャットで受けた依頼は、WISHLIST.md の末尾に1項目足してから §7.3 に転記する。完了した要望も消さない（状態は §7.3 で管理する）。
+- 要望の説明に使う画面キャプチャは、既定ではリポジトリ直下の `.private/`（直下だけ許可制の `.gitignore` で自動的に無視される。`.gitignore` にも明示的に `/.private/` を書く）に置き、WISHLIST.md から相対パスで参照する。公開してよい画像（ダミーデータで撮ったもの・必要部分だけ切り抜いたもの）だけを `docs/` に移して commit する。
 
 ### WISHLIST.md への移行（全プロジェクト共通）
 
@@ -36,7 +37,7 @@
 1. **knowledge-base を調べる**（下の「C. knowledge-base の使い方」）。関係する MOC・distill・atomic note を読み、利用者の環境・好み・過去の失敗を把握する。
 2. **目的と対象範囲を利用者と合意する**。似た機能の標準アプリ（参照アプリ）があるかを確認する。
 3. **技術を選ぶ**（`stack-selection.md`）。コアは Rust を既定とし、フロントエンドを用途と環境から選ぶ。迷ったら S0 で計測して決める。
-4. **リポジトリを作る**: `~/Github/<project>` を作り、`gh repo create ikotera/<project> --private --source . --push` 等で GitHub と同期する（公開するかは利用者に確認）。
+4. **リポジトリを作る**: `~/Github/<project>` を作り、`gh repo create ikotera/<project> --private --source . --push` 等で GitHub と同期する（公開するかは利用者に確認）。後で公開する前提で、最初の commit から共通の Git フック（`<dotfiles>/git/hooks/`、`git/install.sh` で有効化）を通し、作者は noreply にする。
 5. **テンプレートを置く**:
 
    | テンプレート | 置き先 | 置き換えるもの |
@@ -46,7 +47,8 @@
    | `AGENTS.md` | `AGENTS.md` | `<project>`、ビルド・テストのコマンド |
    | `CLAUDE.md` | `CLAUDE.md` | なし（`@AGENTS.md` の1行） |
    | `Cargo.toml` | `Cargo.toml` | クレート名（Rust の場合） |
-   | `gitignore` | `.gitignore` | 必要に応じて追記 |
+   | `gitignore` | `.gitignore` | 直下だけ許可制。直下に置くファイル・フォルダ（`ui/`・`package.json` 等）を `!/名前` で足す |
+   | `LICENSE-MIT`・`LICENSE-APACHE` | `LICENSE-MIT`・`LICENSE-APACHE` | `<年>`（`Cargo.toml` の `license = "MIT OR Apache-2.0"` と合わせる） |
    | `scripts/bump_version.sh` | `scripts/bump_version.sh` | なし |
    | `scripts/bundle.sh`・`scripts/make_icon.swift` | `scripts/` | アプリ名・バンドル ID・GUI のクレート名（macOS アプリの場合。アプリ化の段階で置けばよい） |
 
