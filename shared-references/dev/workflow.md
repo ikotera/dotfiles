@@ -37,7 +37,10 @@
 1. **knowledge-base を調べる**（下の「C. knowledge-base の使い方」）。関係する MOC・distill・atomic note を読み、利用者の環境・好み・過去の失敗を把握する。
 2. **目的と対象範囲を利用者と合意する**。似た機能の標準アプリ（参照アプリ）があるかを確認する。
 3. **技術を選ぶ**（`stack-selection.md`）。コアは Rust を既定とし、フロントエンドを用途と環境から選ぶ。迷ったら S0 で計測して決める。
-4. **リポジトリを作る**: `~/Github/<project>` を作り、`gh repo create ikotera/<project> --private --source . --push` 等で GitHub と同期する（公開するかは利用者に確認）。後で公開する前提で、最初の commit から共通の Git フック（`<dotfiles>/git/hooks/`、`git/install.sh` で有効化）を通し、作者は noreply にする。非公開から公開へ切り替える手順と、GitHub Actions でビルドする方針・公開リポジトリでの安全な書き方は `public-repo-and-ci.md`。
+4. **公開か非公開かを利用者に確認し、リポジトリを作る**: 着手時に必ず尋ねる（既定の候補は公開。個人情報・実データ・業務の内容を扱うなら非公開を勧める）。
+   - **公開**（既定の開発方針）: `gh repo create ikotera/<project> --public --source . --push`。作成後すぐシークレットスキャンと push 保護、Actions の設定（`public-repo-and-ci.md` §2 の手順 10・11）を有効にする。最初から `build-macos.yml` を置き、リリースビルド・`.app` の組み立て・全体テストは GitHub Actions で行う。手元は小さな確認だけにし、入れ替えには Actions の成果物を使う（手元の証明書で署名し直す）。LICENSE も最初から置く。
+   - **非公開**: `--private` で作り、`git config --local leakguard.scope off` で共通フックの検査を外す。Actions は無料枠（macOS は消費が10倍）を使うので、重いビルドは必要なときだけ手で起動する（`workflow_dispatch`）か、手元の build-queue を使う。後で公開するときは `public-repo-and-ci.md` §2 に従う。
+   - どちらでも作者は noreply にし、バンドル ID は `com.ikotera.<名前>` にする（実名を使わない）。共通の Git フックは `git/install.sh` で有効化済み。
 5. **テンプレートを置く**:
 
    | テンプレート | 置き先 | 置き換えるもの |

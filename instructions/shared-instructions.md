@@ -39,7 +39,7 @@
 - 実名・個人のメール・`/Users/<名前>` の絶対パス・取引先や実在の人名・実データ（メール・ログ・それらの画面写真）・秘密情報を commit しない。パスは相対か `~`、テストデータは架空の値、作者は `ikotera <12778786+ikotera@users.noreply.github.com>` にする。
 - commit 前に `git status` で増えたファイルを確かめ、誤コピー・生成物・バイナリは中身を見てから判断する。漏れたら秘密情報は失効させ、履歴からの削除（`git filter-repo`）をユーザーに提案する。
 - 共通の Git フック（dotfiles の `git/hooks/`）が commit・push を止めたら原因を直す。`--no-verify` や例外の環境変数・設定（`ALLOW_BINARY=1` 等）はユーザーの承認なしに使わない。
-- 公開への切り替えと Actions の書き方は `public-repo-and-ci.md` に従う。
+- 公開への切り替えと Actions は `public-repo-and-ci.md` に従う。
 
 ---
 
@@ -50,7 +50,7 @@
 - 原則: 省資源（計測して記録）、心地よさ（UI を止めない）、堅牢・安全（コアを先に単体テストで固め、破壊的な処理は取り消せるようにする）。技術は Rust コア＋用途と動作環境に応じたフロントエンド（`stack-selection.md`）。
 - 似た機能の標準アプリ（例: Finder）があれば参照アプリとし、見た目と操作感を全面的に合わせる。
 - ローカルの Mac の重いビルドは全体で1本ずつ順番に走る（`cargo` は `~/.local/bin/cargo` のラッパーが自動で並べ、それ以外は `build-queue run <コマンド>` で並べる）。「build-queue: …順番を待ちます」は中断せず、バックグラウンドか長いタイムアウトで実行する。`BUILD_QUEUE=0` や `~/.cargo/bin/cargo` の直接実行で順番を飛ばさない。状況は `build-queue status` で確かめる。
-- リリースビルド・.app の組み立て・全体テストは GitHub Actions で行い、手元は小さな確認に留める（手順は `public-repo-and-ci.md`）。
+- 新規プロジェクトは着手時に公開か非公開かを確認する。公開なら重いビルドは GitHub Actions を既定とし、手元は小さな確認に留める（`public-repo-and-ci.md`）。
 - ステップの完了ごとに版を上げ、報告の先頭で `版: vX → vY` と伝える。メインの画面に版を常に表示する。
 - 着手前に knowledge-base（ローカル `~/Github/knowledge-base`、クラウド `ikotera/knowledge-base`）の関係する MOC・distill を読み、利用者の方向性・環境を把握する。
 - 他のプロジェクトにも役立つ気づきは `PLAN.md` §12 に1行ずつ書き、たまったら要約される前に knowledge-base へ atomic note として distill する。
