@@ -9,7 +9,7 @@
 | 層 | 何をするか | 限界 |
 |---|---|---|
 | 1. 共通フック leakguard（`git/hooks/`、[README](../../git/hooks/README.md)） | commit・push の前に、gitleaks・個人情報・絶対パス・作者メール・画像や鍵などの意図しないファイルを検査して止める | 手元のフックなので、`--no-verify`・フックの無い環境（クラウド・Web の編集）・`core.hooksPath` を上書きするツールでは働かない。検出パターンは利用者の非公開ファイルにあるので、載っていない種類の個人情報は検出できない |
-| 2. 直下許可制の `.gitignore`（`templates/gitignore`）と `.private/` | リポジトリ直下は許可した名前だけを追跡する。画面キャプチャ・実データ・作業メモは直下の `.private/`（無視される）に置く | 直下だけの仕組みで、許可したサブフォルダの中は守らない。`git add -f` で破れる |
+| 2. 直下許可制の `.gitignore`（`templates/gitignore`）と `.private/` | リポジトリ直下は許可した名前だけを追跡する。画面キャプチャ・確認用の画面写真・実データ・作業メモは直下の `.private/`（無視される）に置く。画像はビルド・動作に必要なものだけを commit する（`workflow.md`） | 直下だけの仕組みで、許可したサブフォルダの中は守らない。`git add -f` で破れる |
 | 3. GitHub のシークレットスキャンと push 保護 | 既知の形式のトークン・鍵を含む push をサーバー側で拒否・通知する | 秘密情報の「形式」だけが対象で、実名・住所・実データは見ない。非公開リポジトリでは Free プランで使えない（公開にしてから有効化する） |
 
 どれも単独では不十分。個人情報の流出は 1 と 2 で、秘密情報の流出は 1 と 3 で重ねて防ぐ。フックが止めたら、原因を直す（`--no-verify`・`ALLOW_BINARY=1` は利用者の承認なしに使わない）。
@@ -43,7 +43,7 @@
    git grep -n -i -f ~/.config/personal/leak-patterns.txt $(git rev-list --all) | cut -d: -f1-3   # 値は出さず場所だけ
    ```
 
-4. **`git filter-repo` で履歴を書き換える**。`mailmap` で作者を noreply に統一し、`replace-text` で絶対パス・実名を置換する。画像など丸ごと消すものは `--path <ファイル> --invert-paths`。
+4. **`git filter-repo` で履歴を書き換える**。`mailmap` で作者を noreply に統一し、`replace-text` で絶対パス・実名を置換する。画像など丸ごと消すものは `--path <ファイル> --invert-paths`。ビルド・動作に不要な画像（`docs/` の確認用の画面写真など）は、先に `.private/` へ移してから履歴からも消す。
 
    ```sh
    # mailmap.txt（1行）: ikotera <12778786+ikotera@users.noreply.github.com> <古い個人のメール>
