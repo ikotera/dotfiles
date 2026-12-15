@@ -25,4 +25,10 @@ for name, n in bridge.section_report():
     bad |= n > limit
     print(f"{mark:4} {name:20} {n:5} / {limit}")
 print(f"合計 {sum(n for _, n in bridge.section_report())}（目安 {bridge.TOTAL_BUDGET + 600} 前後）")
+# 予算を超えた見出しは節ごと静かに落ちる。注入されない見出しを毎回表示し、変更前と比べられるようにする。
+injected = "\n".join(bridge._render())
+for block in bridge._split_top_level(bridge._read(bridge.SHARED)):
+    head = block.strip().splitlines()[0]
+    if head not in injected:
+        print(f"未注入 {head}")
 sys.exit(1 if bad else 0)

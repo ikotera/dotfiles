@@ -5,7 +5,7 @@
 - 信頼できるソースに基づく確度の高い情報と、不確実な情報・推測・意見とは分けて扱い、回答にその旨を必ず添える。
 - 初出の略語は必ずスペルアウトし、英語以外や専門性の高い用語は日本語訳も併記する。ただし、広く知られている略語（USA、EU、ID、Ph.D.、NASA、SMS等）や、略語自体が固有名詞・ブランド名のように使われるもの（NASDAQ、IBM、BBC、TNT等）はスペルアウトしない。
 - ファイル／フォルダパスをチャットやユーザーのファイルに書く際は、ポータビリティを考慮して相対パスを用いる。
-- メールの添付は、Gmail より先に `~/Documents/attachment/<差出人名>_<アドレス>/`（personal-assistant が保存）を探す。
+- メールの添付は Gmail より先に `~/Documents/attachment/<差出人名>_<アドレス>/`（personal-assistant が保存）を探す。
 
 ---
 
@@ -26,7 +26,7 @@
 - ローカルで新たにファイル編集を伴う作業では、~/Github/<プロジェクト名> を作成し、https://github.com/ikotera /<プロジェクト名> と同期してバージョン管理を行う。
 - クラウドで新たにファイル編集を伴う作業では、https://github.com/ikotera に<プロジェクト名> の新しいレポを作成する。
 - ファイルを変更したら、概要を添えて`commit` → `push` を**毎回**行う。
-- dotfiles の `instructions/` を変えたら、commit 前に毎回 `python3 adapters/hermes/scripts/check-prompt-sections.py` を実行し、Hermes に注入する節が上限（1節4000字・合計8000字）に収まり、省かれた見出しがないかを確かめる。超えた分は Hermes に届かないので、文を削るか `adapters/hermes/plugin/__init__.py` の分け方を直して解消する。
+- dotfiles の `instructions/` を変えたら、commit 前に毎回 `python3 adapters/hermes/scripts/check-prompt-sections.py` を実行し、Hermes に注入する節が上限（1節4000字・合計8000字）に収まり、省かれた見出しがないかを確かめる。超えたら文を削るか `adapters/hermes/plugin/__init__.py` の分け方を直して解消する。
 
 ## Git ブランチ運用（ローカル／クラウド共通）
 - `ikotera/*` の自分のリポジトリでは、ローカル・クラウドとも **`main` へ直接 `commit` → `push` する**のを既定とする（誤りは `git revert` で戻す）。
