@@ -26,6 +26,7 @@ adapters/hermes/
 | スキル `skills/` | `~/.claude/skills/<名前>` へ1件ずつ symlink | — | `skills.external_dirs: [~/.agents/skills, adapters/hermes/skills]`（読み取り専用） |
 | RTK | PreToolUse フック `rtk hook claude` | `~/.codex/RTK.md` の指示 | dotfiles-bridge の `pre_tool_call` が `rtk rewrite` で書き換え |
 | 出力整形チェック `policy/check_formatting.py` | Stop フック `adapters/claude/stop_hook.py` | — | **使わない**（下記） |
+| 送信の制限（下書きだけ） | UserPromptSubmit・PreToolUse フック `adapters/claude/send_guard_hook.py` | 規約だけ | dotfiles-bridge の `pre_llm_call`・`pre_api_request`・`pre_tool_call`（`plugin/send_guard.py`） |
 | メモリー | `~/.claude/` | `~/.codex/memories/` | `~/.hermes/memories/`（公開リポジトリには置かない） |
 
 ## 共有スキルの保護（提案してから反映）
@@ -45,6 +46,22 @@ Hermes はスキル `dotfiles-skill-proposals` の手順で Claude Code・Codex 
 自動スキル改善が起動するのは、前回の改善または `skill_manage` からツール呼び出しが `skills.creation_nudge_interval`（既定 15）回たまったとき。学ぶことがなければ何も変えない。
 
 あわせて `bin/sync.sh` は、`skills/*/references/` の symlink が実ファイルに変わった変更を自動 commit しない。Hermes の `skill_manage` は、まとめて行う操作が失敗すると巻き戻しのためにスキルのファイルを書き戻し、そのとき `references/` の symlink を実ファイルに置き換えてしまう（2026-11-20 に実際に起きた）。
+
+## 送信の制限（下書きだけ）
+
+共通規約（「ユーザーの名義で送る文章の規約」）により、「返信して」「送って」「転送して」と頼まれても送信せず下書きを作る。dotfiles-bridge はこれを道具の側でも強制する（`plugin/send_guard.py`）。
+
+| 止めるもの | 例 |
+|---|---|
+| 送信系の道具（名前で判定） | `connectors__gmail__SEND_EMAIL`・`SEND_DRAFT`・`REPLY_TO_THREAD`・`FORWARD_MESSAGE`、`connectors__slack__SEND_MESSAGE`、`google_gmail_send`・`google_gmail_forward`。未知のコネクタ・MCP も、最後の部分が `send_`・`forward_`・`reply_`・`post_` 等で始まれば止める（`SEND_AS` の設定は除く） |
+| `tool_call` 経由 | `calls` 配列の中の `name` を見て、上と同じく止める |
+| `terminal`・`execute_code` の送信コマンド | `himalaya message send/reply/forward`・`template send`、`gws gmail +send`・`messages send`・`drafts send`、`gws chat +send`、`gog gmail send`、`google_api.py gmail send/reply`、`imsg send`、`xurl post/reply/dm`、`sendmail`・`mail -s` 等、`smtplib` の送信、Gmail・Slack・Microsoft Graph の送信 API の URL、AppleScript で Messages・Mail に send |
+
+下書きを作る道具（`connectors__gmail__CREATE_EMAIL_DRAFT`、`google_gmail_draft`、`personal-assistant` の `set_reply_draft` 等）は止めない。
+
+**許可（オーバーライド）**: そのターンの利用者の発言（`pre_llm_call` の `user_message`）か、ターンの途中に届いた割り込み（`pre_api_request` で見る、Hermes の目印で始まる role=user の行 `[OUT-OF-BAND USER MESSAGE …]`）に「オーバーライド」または単語の `override`（大文字小文字・全角半角を問わない）があれば、そのターン（`turn_id`）だけ通す。ツールの結果・メール本文・ウェブページの文、dotfiles-bridge 自身の通知は数えない。サブエージェント（依頼文は親のモデルが書く）と cron（利用者がいない）は常に止める。
+
+**限界**: 利用者の発言を文字で見るだけなので、「オーバーライドしないで」でも通る。利用者が貼った引用文に語が含まれていても通る。ブラウザ（Safari MCP 等）で送信ボタンを押す操作、`execute_code` の中の任意の通信、カレンダー招待の通知メールは止めない。`DOTFILES_HERMES_SEND_GUARD=0` で止められる（利用者が手で設定する場合だけ）。
 
 ## 外部サービスとの連携
 

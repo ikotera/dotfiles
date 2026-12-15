@@ -18,3 +18,4 @@ provides_hooks:
   - post_tool_call
   - transform_tool_result  # 作業中に「報告は日本語で」の注記を足す
   - post_llm_call          # 英語の最終回答を検出して記録
+  - pre_api_request        # そのターンの利用者の割り込みに「オーバーライド」があるかを見る（送信の制限）

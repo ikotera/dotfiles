@@ -37,10 +37,15 @@
      (a) ツール結果に「報告は日本語で」の注記を一定間隔で足し（transform_tool_result。JSON は壊さない）、
      (b) 最終回答が英語だったら（post_llm_call）$HERMES_HOME/logs/language-drift.log に記録し、
      次のターンの pre_llm_call で一度だけ知らせる。サブエージェントでは何もしない。
+  8. 送信の制限（send_guard.py）
+     メール・チャットの送信系のツール（Gmail・Slack のコネクタ、google_gmail_send/forward、tool_call 経由も）と
+     terminal / execute_code の送信コマンド（himalaya・gws・imsg 等）を pre_tool_call で止め、下書きを作るよう返す。
+     そのターンの利用者の発言（pre_llm_call）か割り込み（pre_api_request で見る OUT-OF-BAND USER MESSAGE）に
+     「オーバーライド」/ override があるときだけ通す。許可は turn_id ごとで、次のターンへ持ち越さない。
 
 Hermes の制約（2026-11 時点のソースで確認）:
   - プラグインの節は 1 節 4,000 字、全節の合計 8,000 字（見出し込み）まで。
-    超える分は省き、read_file で正本を読むよう案内を付ける。
+    合計は Hermes と同じ数え方（rendered_total）で確かめ、超える分は省き、read_file で正本を読むよう案内を付ける。
   - pre_tool_call のコールバックは時間切れになると「ブロック」扱いになるため、
     rtk の呼び出しは短いタイムアウトで包み、失敗したら何もしない（フェイルオープン）。
 
@@ -55,6 +60,7 @@ Hermes の制約（2026-11 時点のソースで確認）:
   DOTFILES_HERMES_EDGE=1   専用 Edge の自動起動・自動終了を有効にする（既定は無効。Safari MCP 優先のため）
   DOTFILES_HERMES_EDGE_IDLE_MIN  自動終了までの分数（既定 10、0 で自動終了しない）
   DOTFILES_HERMES_LANG_REMINDER=0  日本語リマインドと英語回答の検出を止める
+  DOTFILES_HERMES_SEND_GUARD=0     送信の制限を止める（利用者が手で設定する場合だけ）
 """
 from __future__ import annotations
 
@@ -72,7 +78,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from . import quota
+from . import quota, send_guard
 
 logger = logging.getLogger(__name__)
 
@@ -93,7 +99,9 @@ SHARED = _DOTFILES / "instructions" / "shared-instructions.md"
 HERMES = _DOTFILES / "instructions" / "hermes-instructions.md"
 
 SECTION_MAX = 4000      # Hermes の 1 節あたり上限
-TOTAL_BUDGET = 7400     # 合計 8,000 字から見出し等の余白を引いた、本文の目安
+HERMES_TOTAL_MAX = 8000 # Hermes の全節の合計上限（枠の印・各節の見出し込み。hermes_cli/plugins_dispatch.py）
+TOTAL_MARGIN = 40       # 数え方のずれに備えて残す余白
+TOTAL_BUDGET = 7800     # 共通規約を詰める量の初期値。Hermes の数え方で上限を超える分は _render が自動で減らす
 CHUNK_TARGET = 3800     # 1 節に詰める本文の目安
 
 
@@ -143,17 +151,42 @@ def _pack(blocks: list[str], budget: int, target: int = CHUNK_TARGET) -> tuple[l
     return chunks, False
 
 
+def section_names(n: int) -> list[str]:
+    return ["dotfiles.hermes"] + [f"dotfiles.shared-{i}" for i in range(1, n)]
+
+
+def rendered_total(parts: list[str]) -> int:
+    """Hermes が合計上限と比べる字数（hermes_cli/plugins_dispatch.py の数え方: 枠の開始・終了の印、
+    各節の見出し「## Plugin Context: <id>」と字数の注記、節の間の空行を含む）。"""
+    total = len("<!-- hermes-plugin-sections:start -->") + len("<!-- hermes-plugin-sections:end -->") + 2
+    for i, (name, p) in enumerate(zip(section_names(len(parts)), parts)):
+        total += len(f"## Plugin Context: {name}\n<!-- hermes-plugin-section-chars:{len(p)} -->\n\n") + len(p)
+        total += 2 if i else 0
+    return total
+
+
 def _render() -> list[str]:
-    """[hermes 差分, 共通規約 1, 共通規約 2, ...] の順で節の本文を返す。"""
+    """[hermes 差分, 共通規約 1, 共通規約 2, ...] の順で節の本文を返す。
+    Hermes の数え方で合計上限（余白込み）を超えたら、共通規約を詰める量を減らして詰め直す。"""
+    limit = HERMES_TOTAL_MAX - TOTAL_MARGIN
+    budget = TOTAL_BUDGET
+    parts = _render_with(budget)
+    while rendered_total(parts) > limit and budget > 0:
+        budget -= rendered_total(parts) - limit
+        parts = _render_with(budget)
+    return parts
+
+
+def _render_with(budget: int) -> list[str]:
     hermes = _read(HERMES)[:SECTION_MAX - 200]
     pointer = (f"\n\n（共通規約の一部を省略。全文は read_file で {SHARED} を読む）")
     head = (f"出典: {SHARED}（Claude Code・Codex・Gemini と共有する正本）。"
-            "Hermes 固有の差分は別節「dotfiles.hermes」を優先する。\n\n")
+            "食い違えば別節「dotfiles.hermes」を優先する。\n\n")
     # 先頭の節には head、最後の節には pointer が付くので、その分を詰める量から引く。
     # 引かないと節が SECTION_MAX を超え、Hermes がその節を丸ごと捨てる。
     target = min(CHUNK_TARGET, SECTION_MAX - len(head) - len(pointer) - 20)
     chunks, truncated = _pack(_split_top_level(_read(SHARED)),
-                              TOTAL_BUDGET - len(hermes) - len(pointer), target)
+                              budget - len(hermes) - len(pointer), target)
     if truncated and chunks:
         chunks[-1] += pointer
     if chunks:
@@ -166,8 +199,7 @@ def _render() -> list[str]:
 def section_report() -> list[tuple[str, int]]:
     """各節の名前と文字数。scripts/check-prompt-sections.py とテストが使う。"""
     parts = _render()
-    names = ["dotfiles.hermes"] + [f"dotfiles.shared-{i}" for i in range(1, len(parts))]
-    return list(zip(names, (len(p) for p in parts)))
+    return list(zip(section_names(len(parts)), (len(p) for p in parts)))
 
 
 # 登録時点の節の数で枠を確保する（ファイルが増えて枠が足りなくなったら省略＋案内になる）
@@ -805,6 +837,50 @@ def _notify_language(session_id=None, parent_session_id=None, platform=None, tas
         return None
 
 
+# ---------------------------------------------------------------------------
+# 8. 送信の制限（判定と記録は send_guard.py）
+# ---------------------------------------------------------------------------
+def _send_turn_start(session_id=None, turn_id=None, user_message=None, platform=None,
+                     parent_session_id=None, task_id=None, **_kwargs):
+    """pre_llm_call: このターンの利用者の発言に「オーバーライド」があるかを turn_id ごとに記録する。"""
+    try:
+        top = platform != "cron" and _top_level(parent_session_id, platform, task_id)
+        send_guard.start_turn(session_id, turn_id, user_message, top)
+    except Exception as e:  # noqa: BLE001 — 記録できなければ許可が無いまま（＝止める）
+        logger.debug("dotfiles-bridge: 送信の制限の記録に失敗: %s", type(e).__name__)
+    return None
+
+
+def _send_note_steers(session_id=None, turn_id=None, conversation_history=None, **_kwargs):
+    """pre_api_request: そのターンに届いた利用者の割り込みに「オーバーライド」があれば許可する。"""
+    try:
+        send_guard.note_steers(session_id, turn_id, conversation_history)
+    except Exception as e:  # noqa: BLE001
+        logger.debug("dotfiles-bridge: 割り込みの確認に失敗: %s", type(e).__name__)
+    return None
+
+
+def _guard_send(tool_name=None, args=None, session_id=None, turn_id=None, task_id=None, **_kwargs):
+    """pre_tool_call: 送信系のツール・コマンドを、利用者の許可が無いターンでは止める。"""
+    if not send_guard.enabled():
+        return None
+    try:
+        target = send_guard.send_target(tool_name, args)
+    except Exception as e:  # noqa: BLE001 — 判定自体の失敗は通す（送信かどうか分からない）
+        logger.debug("dotfiles-bridge: 送信の判定に失敗: %s", type(e).__name__)
+        return None
+    if not target:
+        return None
+    try:
+        sub = not _top_level(None, None, task_id)
+        if not sub and send_guard.allowed(session_id, turn_id):
+            logger.info("dotfiles-bridge: 利用者のオーバーライドにより送信を許可: %s", target)
+            return None
+    except Exception:  # noqa: BLE001 — 許可の確認に失敗したら止める
+        sub = False
+    return {"action": "block", "message": send_guard.block_message(target, sub)}
+
+
 def register(ctx):
     n = len(_render())
     ctx.register_system_prompt_section("dotfiles.hermes", _slot(0), max_chars=SECTION_MAX)
@@ -820,3 +896,6 @@ def register(ctx):
     ctx.register_hook("transform_tool_result", _language_reminder)
     ctx.register_hook("post_llm_call", _detect_language_drift)
     ctx.register_hook("pre_llm_call", _notify_language)
+    ctx.register_hook("pre_llm_call", _send_turn_start)
+    ctx.register_hook("pre_api_request", _send_note_steers)
+    ctx.register_hook("pre_tool_call", _guard_send)

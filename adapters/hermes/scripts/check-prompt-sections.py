@@ -24,7 +24,10 @@ for name, n in bridge.section_report():
     mark = "OK" if n <= limit else "超過"
     bad |= n > limit
     print(f"{mark:4} {name:20} {n:5} / {limit}")
-print(f"合計 {sum(n for _, n in bridge.section_report())}（目安 {bridge.TOTAL_BUDGET + 600} 前後）")
+total = bridge.rendered_total(bridge._render())
+bad |= total > bridge.HERMES_TOTAL_MAX
+print(f"合計 本文 {sum(n for _, n in bridge.section_report())}・見出し込み {total} / {bridge.HERMES_TOTAL_MAX}"
+      f"（Hermes の数え方。{bridge.HERMES_TOTAL_MAX - total} 字の余白）")
 # 予算を超えた見出しは節ごと静かに落ちる。注入されない見出しを毎回表示し、変更前と比べられるようにする。
 injected = "\n".join(bridge._render())
 for block in bridge._split_top_level(bridge._read(bridge.SHARED)):

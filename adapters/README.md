@@ -52,6 +52,28 @@
 }
 ```
 
+### 送信の制限（下書きだけ）
+
+`adapters/claude/send_guard_hook.py` は、共通規約の「送信せず下書きを作る（利用者が『オーバーライド』と書いたときだけ送る）」を Claude Code で強制する。判定の本体は Hermes 用の `adapters/hermes/plugin/send_guard.py` を共有する。UserPromptSubmit でそのターンの発言に「オーバーライド」/ `override` があるかを `~/.claude/state/send-guard/<session_id>.json` に書き（毎ターン上書き）、PreToolUse で送信系の MCP ツール（最後の部分が `send_`・`forward_`・`reply_` 等で始まるもの）と Bash の送信コマンドを deny する。
+
+```json
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [ { "type": "command",
+          "command": "python3 \"$HOME/Github/dotfiles/adapters/claude/send_guard_hook.py\" prompt", "timeout": 10 } ] }
+    ],
+    "PreToolUse": [
+      { "matcher": "Bash|mcp__.*",
+        "hooks": [ { "type": "command",
+          "command": "python3 \"$HOME/Github/dotfiles/adapters/claude/send_guard_hook.py\" pre", "timeout": 10 } ] }
+    ]
+  }
+}
+```
+
+Codex CLI にはフックを入れていない（使える版のフック機構を確かめていない）。規約（`AGENTS.md` が読む共通規約）だけで扱う。
+
 ## 動作確認（本体の単体テスト）
 
 ```bash
