@@ -1,6 +1,6 @@
 # 公開リポジトリの安全策と GitHub Actions でのビルド
 
-自作アプリを公開リポジトリにし、重いビルドを GitHub Actions に任せるための手順。背景: Mac で Rust をビルドすると負荷でシステムが不安定になる。公開リポジトリなら標準ランナーが無料なので、重いビルドは Actions で行う。個人情報が多いリポジトリ（personal-assistant 等）は非公開のままにする。
+自作アプリを公開リポジトリにし、重いビルドを GitHub Actions に任せるための手順。背景: Mac で Rust をビルドすると負荷でシステムが不安定になる（GPUI 等のリリースビルドは 10〜40 分かかる）。そのためローカルで負荷の大きいビルドは**公開・非公開を問わず原則行わず**、Actions で行う。公開リポジトリなら標準ランナーが無料。個人情報が多いリポジトリ（personal-assistant 等）は非公開のままにする。
 
 ## 1. 公開リポジトリの安全策（三層）
 
@@ -99,13 +99,14 @@
 | 作業 | 場所 |
 |---|---|
 | リリースビルド（`cargo build --release`）、`.app` の組み立て、全体テスト（`cargo test --workspace`） | **Actions** |
-| 手元での小さな確認（対象クレートの `cargo check -p`・`cargo test -p`・単体テスト1本、デバッグビルド） | 手元。`cargo` ラッパーまたは `build-queue run` で順番に走らせる |
+| 利用者に試してもらうテスト用のビルド（`.app` の zip） | **Actions**（§3.7） |
+| 手元での軽い確認（対象クレートの `cargo check -p`・`cargo test -p`・単体テスト1本） | 手元。`cargo` ラッパーまたは `build-queue run` で順番に走らせる（例外的に手元でビルドするときの規定でもある） |
 
-手元の Mac でリリースビルドを走らせない。コストの計測（S0）など、手元で測る必要があるときは利用者の了承を得る。
+手元の Mac でリリースビルド・依存の多いクリーンビルド・全体試験を走らせない。コストの計測（S0）など、手元で測る必要があるときは利用者の了承を得る。
 
 ### 3.2 無料枠の前提（2026-12-11 時点。料金は変わりうるので要確認）
 
-- 公開リポジトリの標準ランナーは無料・無制限。非公開は月 2,000 分の無料枠で、macOS ランナーは分数が10倍消費される。そのため自作アプリは公開にし、個人情報の多いリポジトリは非公開のまま Actions を使わない（使うなら Linux ランナーの短い検査だけにする）。
+- 公開リポジトリの標準ランナーは無料・無制限。非公開は月 2,000 分の無料枠で、macOS ランナーは分数が10倍消費される。そのため自作アプリは公開にするのが既定。個人情報の多い非公開リポジトリでも、ビルドを手元へ戻さず、Actions を必要なときだけ手動で起動する（`workflow_dispatch`）。macOS ランナーの消費が無料枠を超えそうなときや、手元でビルドする例外が要るときは、利用者に確認する。
 - 現行の料金・倍率は <https://docs.github.com/billing/managing-billing-for-github-actions/about-billing-for-github-actions> で確かめる。
 
 ### 3.3 ワークフローの基本
@@ -173,6 +174,18 @@ codesign --verify --deep --strict "<展開先>/<アプリ名>.app"
 ### 3.6 署名用 Secrets を将来使う場合
 
 署名証明書・公証の資格情報を Actions に置くときは、リポジトリ全体の Secrets ではなく **environment**（例: `release`）の Secrets にし、environment に「Required reviewers」とデプロイ対象ブランチ・タグ（`main`、`v*`）の制限を付ける。署名するジョブだけがその environment を指定し（`environment: release`）、PR 由来の実行からは読めないようにする。
+
+### 3.7 利用者に試してもらうテスト用のビルド
+
+利用者が動作を試すためのビルドも、手元ではなく Actions で作る。利用者にビルドのコマンド（`cargo build --release` 等）を渡さない。
+
+1. 試してほしいコミットを push し、`build-macos.yml` を起動する（`gh workflow run build-macos.yml -R <owner>/<repo>`）。成功を `gh run watch --exit-status` で確かめる。
+2. `.app` の zip を、プレリリースの添付（`gh release create v<版>-test --prerelease <zip>`）、または Actions の成果物の URL（`https://github.com/<owner>/<repo>/actions/runs/<run-id>`。ダウンロードに GitHub へのログインが要る）として用意する。非公開リポジトリでは成果物・Release とも権限のある利用者だけが取得できる。
+3. 利用者へ、リンクと試してほしい項目を渡して依頼する。依頼には次を必ず書く。
+   - zip を展開し、`.app` を `/Applications` などへ置く。
+   - 署名なしの `.app` なので、開けないときは `xattr -dr com.apple.quarantine <App>.app` で隔離属性を外す（または、システム設定 → プライバシーとセキュリティの「このまま開く」）。
+   - 試す項目と、結果の返し方。
+4. 非公開リポジトリで macOS ランナーを使うと無料枠の消費が10倍になる。テスト用ビルドは必要なときだけ起動し、枠が足りないときは利用者に確認する。
 
 ## 4. 未検証の事項
 

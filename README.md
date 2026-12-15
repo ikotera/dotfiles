@@ -23,7 +23,7 @@ dotfiles/
   policy/check_formatting.py     # 出力整形ルールの検査本体（ベンダ非依存）
   bin/
     sync.sh                 # ローカル(macOS)の自動同期
-    build-queue             # 重いビルドを Mac 全体で1本ずつに並べる（~/.local/bin/cargo と ~/.local/bin/build-queue から symlink）
+    build-queue             # 手元で例外的に重いビルドをするときの順番待ち（原則は Actions でビルドする）（~/.local/bin/cargo と ~/.local/bin/build-queue から symlink）
     cloud_setup.sh          # クラウド環境: ~/.claude へ CLAUDE.md・instructions をリンクし、skill を実体化してコピー
     verify_cloud_setup.sh   # クラウドセッションでの動作確認
   zsh/.zshrc                # zsh 設定の正本（~/.zshrc から symlink。秘密は ~/.zshrc.local へ）
