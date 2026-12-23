@@ -25,7 +25,7 @@
 
 # ファイルの編集を行う場合の規約
 - 独立リポジトリ（`~/Github/<名前>` と `ikotera/<名前>`）を作るのは、ソフトウェア・継続的な開発・複数環境で共有する情報だけ。
-- 単発の解析は非公開の `ikotera/analysis` に1件1フォルダで置く。取り直せる元データと大きな出力は commit しない。
+- 単発の解析は非公開の `ikotera/analysis`、小さな自作スクリプトは `ikotera/scripts` に1件1フォルダで置く。取り直せる元データと10MB超のファイルは `.gitignore` で除き、取得スクリプトか出典 URL を残す。
 - ファイルを変更したら、概要を添えて`commit` → `push` を**毎回**行う。
 - dotfiles の `instructions/` を変えたら、commit 前に毎回 `python3 adapters/hermes/scripts/check-prompt-sections.py` で、Hermes に注入する節が上限（1節4000字・見出し込み合計8000字）に収まり、未注入の見出しが増えていないかを確かめる。増えたら文を削るか `adapters/hermes/plugin/__init__.py` の分け方を直す。
 
