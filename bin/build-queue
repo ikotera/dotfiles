@@ -55,7 +55,7 @@ holder_line() {
   local pid start cwd cmd
   { IFS= read -r pid; IFS= read -r start; IFS= read -r cwd; IFS= read -r cmd; } < "$HOLDER"
   kill -0 "$pid" 2>/dev/null || return 1
-  echo "pid $pid（$start 開始）$cwd で: $cmd"
+  echo "pid ${pid}（${start} 開始）${cwd} で: ${cmd}"   # bash 3.2 は $pid の直後の全角文字を変数名の続きと読むので、{} で囲む
 }
 
 # ロックを取った後に呼ばれる段。誰が走っているかを記録し、優先度を下げて本体を実行する
