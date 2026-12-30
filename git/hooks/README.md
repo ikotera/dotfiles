@@ -9,6 +9,7 @@
 | `pre-commit`・`commit-msg`・`pre-push` ほか | 各フック名の入口。`lib/dispatch.sh <フック名>` へ渡すだけ |
 | `lib/dispatch.sh` | 検査を呼び、リポジトリ固有のフックへ中継する（POSIX sh） |
 | `lib/leakguard.py` | 検査の本体（`/usr/bin/env python3 -I`、標準ライブラリだけ） |
+| 各リポジトリの `scripts/check_registry`（任意） | 正本の一覧（管理表など）と文書の食い違いの検査。`dispatch.sh` が pre-commit で `--staged` を付けて呼ぶ |
 
 `core.hooksPath` をグローバルに設定すると、各リポジトリの `.git/hooks/` は Git から直接は呼ばれなくなる。そのため入口は、リポジトリ固有のフック（`$(git rev-parse --git-common-dir)/hooks/<フック名>`）が実行可能なら、引数・標準入力ごと中継する（検査が通ったあとに呼び、その終了コードを返す）。`reference-transaction`・`post-index-change`（頻繁に呼ばれて遅くなる）、`push-to-checkout`（置くだけで既定の動作が変わる）、`proc-receive`・`fsmonitor-watchman` は入口を置かず中継しない。リポジトリ側で `core.hooksPath` を設定するツール（husky 等）はこの共通フックより優先されるので、その場合は共通の検査が走らない。
 
@@ -32,6 +33,15 @@
 - `~/.config/personal/profile.md`（フォーム入力用の個人情報）の `- 項目: 値` のうち、氏名（漢字・カナ・ローマ字と姓名を続けた形）・メール・電話・郵便番号・生年月日・住所の番地以降・勤務先・口座番号・口座名義。短い値（数字は6桁未満、英字は4文字未満、ほかは3文字未満）と、都道府県・市区郡・性別などの一般的な項目は誤検出を避けて使わない。英数字の値は単語の境界でだけ一致させるので、公開してよいハンドル名 `ikotera`・`com.ikotera.*` は止まらない
 
 拒否メッセージには、ファイル名・行番号・パターンの種類（例: `leak-patterns.txt の 3 行目`、`profile.md の住所`）だけを出し、一致した値は伏せる。
+
+## 一覧の照合（scripts/check_registry）
+
+PLAN.md の外に正本の一覧（Excel の管理表・台帳など）を持つプロジェクトで、登録漏れを commit の時に止める。規約は `shared-references/dev/workflow.md` の「PLAN の外にある一覧」。
+
+- 呼ぶ条件: origin が `github.com/ikotera/*` で、`scripts/check_registry` が実行可能で、Git に入っている（追跡されている）こと。他人のリポジトリのスクリプトは実行しない。`leakguard.scope off` のリポジトリでも呼ぶ
+- 呼び方: `scripts/check_registry --staged`。0 以外で終わると commit を止める。引数なしは全体の照合で、`scripts/bump_version.sh` と単体テストから呼ぶ
+- `--staged` は、ステージした追加行と一覧だけを見る（別のセッションが作業中の内容で止めない）。関係するファイルが無い commit（自動の記録など）では何もせず 0 で終わる。標準ライブラリだけで書き、1秒以内に終える
+- 止まったら一覧に登録して、同じ commit に入れる。例: `ikotera/edge-lab`
 
 ## 止まったとき
 

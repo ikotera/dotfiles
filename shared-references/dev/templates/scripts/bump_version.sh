@@ -36,6 +36,9 @@ if git rev-parse -q --verify "refs/tags/v$next" >/dev/null; then
   exit 1
 fi
 
+# 正本の一覧（管理表）を持つプロジェクトでは、文書との食い違いがあれば版を上げずに止まる（workflow.md「PLAN の外にある一覧」）
+if [[ -x scripts/check_registry ]]; then scripts/check_registry; fi
+
 # [workspace.package] の中の version 行だけを書き換える（BSD sed と GNU sed の両方で動く書き方）
 tmp=$(mktemp)
 awk -v next_version="$next" '

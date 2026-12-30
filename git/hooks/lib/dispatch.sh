@@ -1,7 +1,8 @@
 #!/bin/sh
 # グローバル Git フックの入口（POSIX sh）。git/hooks/<フック名> から `dispatch.sh <フック名> 引数...` で呼ばれる。
 #  1. pre-commit・commit-msg・pre-push では leakguard.py で検査する
-#  2. リポジトリ固有のフック（$(git rev-parse --git-common-dir)/hooks/<フック名>）が実行可能なら、
+#  2. pre-commit では、自分のリポジトリに scripts/check_registry があれば呼ぶ（正本の一覧と文書の食い違いの検査）
+#  3. リポジトリ固有のフック（$(git rev-parse --git-common-dir)/hooks/<フック名>）が実行可能なら、
 #     引数と標準入力ごと中継する（core.hooksPath をグローバルに設定すると .git/hooks は呼ばれなくなるため）
 name=$1
 shift
@@ -28,9 +29,23 @@ leakguard() {
   fi
 }
 
+# 正本の一覧（管理表など）を PLAN.md の外に持つプロジェクトの照合。規約は shared-references/dev/workflow.md の
+# 「PLAN の外にある一覧」。他人のリポジトリのスクリプトは実行しない（origin が ikotera/* で、Git に入っている時だけ）
+registry_check() {
+  top=$(git rev-parse --show-toplevel 2>/dev/null) || return 0
+  [ -x "$top/scripts/check_registry" ] || return 0
+  case "$(git remote get-url origin 2>/dev/null)" in
+    https://github.com/ikotera/* | git@github.com:ikotera/* | ssh://git@github.com/ikotera/*) ;;
+    *) return 0 ;;
+  esac
+  git -C "$top" ls-files --error-unmatch scripts/check_registry >/dev/null 2>&1 || return 0
+  "$top/scripts/check_registry" --staged
+}
+
 case "$name" in
   pre-commit)
     leakguard pre-commit || exit 1
+    registry_check || exit 1
     ;;
   commit-msg)
     leakguard commit-msg "$1" || exit 1
