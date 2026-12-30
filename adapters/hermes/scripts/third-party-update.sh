@@ -7,6 +7,8 @@
 #
 # 何も変わらなければ何も出力しない（cron は空の出力を届けない）。変わったときと失敗したときだけ1行ずつ報告する。
 set -uo pipefail
+# 変数の直後に全角文字が続くときは必ず ${x} と書く。macOS の bash 3.2 は UTF-8 の環境で全角文字を変数名の一部と読み、
+# set -u で落ちる（報告する内容があるときだけ落ちるので、普段の実行では気づけない）
 
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 export CI=1   # npx skills の対話を止める
@@ -42,14 +44,14 @@ except Exception:
     if [ "$now" = "$latest" ] && ! grep -q "目印が見つからない" <<<"$out"; then
       report+=("Agent Reach: $current → $latest に更新し、手元の改変を当て直した")
     else
-      report+=("Agent Reach: $current → $latest の更新か改変の当て直しに失敗（現在 $now）: $(tail -c 400 <<<"$out")")
+      report+=("Agent Reach: $current → $latest の更新か改変の当て直しに失敗（現在 ${now}）: $(tail -c 400 <<<"$out")")
     fi
   else
     out="$(python3 -I "$PATCH" 2>&1)"
     if grep -q "目印が見つからない\|Error\|Traceback" <<<"$out"; then
       report+=("Agent Reach: 改変の当て直しに失敗: $(tail -c 400 <<<"$out")")
     elif grep -q ": patched$" <<<"$out"; then
-      report+=("Agent Reach: 改変が外れていたので当て直した（$current）")
+      report+=("Agent Reach: 改変が外れていたので当て直した（${current}）")
     fi
   fi
 fi
@@ -66,7 +68,7 @@ if command -v npx >/dev/null 2>&1 && [ -f "$HOME/.agents/.skill-lock.json" ]; th
     if [ $urc -ne 0 ]; then
       report+=("npx skills: 更新に失敗: $(tail -c 400 <<<"$out")")
     elif [ "$before" != "$after" ]; then
-      report+=("npx skills: 更新した（前: $before / 後: $after）")
+      report+=("npx skills: 更新した（前: $before / 後: ${after}）")
     fi
   else
     report+=("npx skills: 更新の確認に失敗: $(tail -c 300 <<<"$check")")

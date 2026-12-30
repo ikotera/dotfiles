@@ -19,7 +19,7 @@ if [ -z "$cur" ]; then
 elif [ "$cur_abs" = "$WANT" ]; then
   echo "設定済み: core.hooksPath = $cur"
 else
-  echo "core.hooksPath に別の値があります: $cur（上書きしません。必要なら手で直してから再実行）" >&2
+  echo "core.hooksPath に別の値があります: ${cur}（上書きしません。必要なら手で直してから再実行）" >&2
   exit 1
 fi
 
@@ -31,7 +31,7 @@ if [ ! -e "$PATTERNS" ]; then
 # 先頭が re: の行は正規表現。# で始まる行はコメント。このファイルは公開しない（権限 600）。
 EOF
   )
-  echo "作成: $PATTERNS（パターンを書き足す）"
+  echo "作成: ${PATTERNS}（パターンを書き足す）"
 fi
 chmod 600 "$PATTERNS"
 command -v gitleaks >/dev/null || echo "注意: gitleaks が無いと秘密情報の検査を省略します（brew install gitleaks）" >&2
