@@ -45,7 +45,7 @@ hermes config set delegation.backends.model_map "$(cat <<JSON
     {"name": "deep",
      "description": "Tier 3 (strongest, Claude quota: Opus, uses quota fastest). Hard analysis, design, debugging, careful review, conflicting sources. Use after standard failed or when stakes are high.",
      "provider": "$CLAUDE", "model": "claude-opus-5-6[1m]", "reasoning_effort": "high",
-     "fallback_providers": [{"provider": "$CODEX", "model": "gpt-6.2-astra"}]},
+     "fallback_providers": [{"provider": "$CODEX", "model": "gpt-6.3-astra"}]},
     {"name": "fable",
      "description": "Tier 4 (Claude Fable, has its own weekly cap). Highest-stakes work where quality matters most: investment/trading strategy design and evaluation, critical architecture decisions, final review of important deliverables. Not for routine work. The quota hook downgrades to deep when the Fable cap is tight.",
      "provider": "$CLAUDE", "model": "claude-fable-5-2[1m]", "reasoning_effort": "high",
