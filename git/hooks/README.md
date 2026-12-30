@@ -41,6 +41,7 @@ PLAN.md の外に正本の一覧（Excel の管理表・台帳など）を持つ
 - 呼ぶ条件: origin が `github.com/ikotera/*` で、`scripts/check_registry` が実行可能で、Git に入っている（追跡されている）こと。他人のリポジトリのスクリプトは実行しない。`leakguard.scope off` のリポジトリでも呼ぶ
 - 呼び方: `scripts/check_registry --staged`。0 以外で終わると commit を止める。引数なしは全体の照合で、`scripts/bump_version.sh` と単体テストから呼ぶ
 - `--staged` は、ステージした追加行と一覧だけを見る（別のセッションが作業中の内容で止めない）。関係するファイルが無い commit（自動の記録など）では何もせず 0 で終わる。標準ライブラリだけで書き、1秒以内に終える
+- 名前の食い違いのほか、記入ルール（選択肢・字数・空欄）の違反と、リンク先の有無も見る
 - 止まったら一覧に登録して、同じ commit に入れる。例: `ikotera/edge-lab`
 
 ## 止まったとき
