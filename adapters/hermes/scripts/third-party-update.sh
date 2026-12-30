@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# third-party-update.sh — cron（AI を使わないジョブ）用。第三者のエージェント用ツールの更新を確かめ、あれば入れる。
+# third-party-update.sh — cron「third-party-update」用。第三者のエージェント用ツールの更新を確かめ、あれば入れる。
 #
 #   1. Agent Reach: 新しい版があれば `agent-reach-patch.py --update`（更新して手元の改変を当て直す）。
 #      無くても改変が外れていれば当て直す。
 #   2. npx skills でグローバルに入れたスキル（~/.agents/.skill-lock.json に載っているもの）: 更新があれば `update -g -y`。
 #
-# 何も変わらなければ何も出力しない（cron は空の出力を届けない）。変わったときと失敗したときだけ1行ずつ報告する。
+# 変わったときと失敗したときだけ1行ずつ報告し、エージェントが cron/third-party-update.md に従って Inbox に届ける。
+# 何も変わらなければ {"wakeAgent": false} を出し、AI を動かさずに終わる（何も届かない）。
 set -uo pipefail
 # 変数の直後に全角文字が続くときは必ず ${x} と書く。macOS の bash 3.2 は UTF-8 の環境で全角文字を変数名の一部と読み、
 # set -u で落ちる（報告する内容があるときだけ落ちるので、普段の実行では気づけない）
@@ -78,5 +79,7 @@ fi
 if [ ${#report[@]} -gt 0 ]; then
   echo "第三者ツールの週次更新（$(date '+%Y-%m-%d %H:%M')）"
   printf -- '- %s\n' "${report[@]}"
+else
+  echo '{"wakeAgent": false}'
 fi
 exit 0

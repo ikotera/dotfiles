@@ -98,9 +98,9 @@ cron_has model-watch || hermes cron create "0 10 * * *" "$(cat "$HERE/cron/model
 cron_has subscription-review || hermes cron create "every monday 9am" "$(cat "$HERE/cron/subscription-review.md")" \
   --name subscription-review --script subscription-snapshot.py --continuity --catch-up on \
   --provider openai-codex --model gpt-6.2-sol --reasoning-effort medium --deliver inbox >/dev/null
-#     第三者ツール（Agent Reach・npx skills）の週次更新。変化か失敗があったときだけ報告する（届け先は上と同じく後で付け直す）
-cron_has third-party-update || hermes cron create "every monday 8am" --no-agent --script third-party-update.sh \
-  --name third-party-update --deliver local --catch-up on >/dev/null
+#     第三者ツール（Agent Reach・npx skills）の週次更新。変化か失敗があったときだけ AI を動かし、Inbox に報告する
+cron_has third-party-update || hermes cron create "every monday 8am" "$(cat "$HERE/cron/third-party-update.md")" \
+  --name third-party-update --script third-party-update.sh --deliver inbox --catch-up on >/dev/null
 
 # 4c-2. 1回の依頼で道具を使える往復の上限（数時間のループを途中で止めないため。利用者の指定 2026-12-30）
 hermes config set agent.max_turns 500
