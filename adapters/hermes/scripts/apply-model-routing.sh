@@ -23,7 +23,7 @@ done
 
 # メイン（オーケストレーター）
 hermes config set model.provider "$CLAUDE"
-hermes config set model.default 'claude-opus-5-5[1m]'
+hermes config set model.default 'claude-opus-5-6[1m]'
 hermes config set --force agent.reasoning_effort medium  # 正しいキー（docs: Reasoning Effort）。検証器の誤警告を抑える
 hermes config set fallback_providers "[{\"provider\": \"$CODEX\", \"model\": \"gpt-6.2-sol\"}]"
 
@@ -44,12 +44,12 @@ hermes config set delegation.backends.model_map "$(cat <<JSON
      "fallback_providers": [{"provider": "$CODEX", "model": "gpt-6.2-sol"}]},
     {"name": "deep",
      "description": "Tier 3 (strongest, Claude quota: Opus, uses quota fastest). Hard analysis, design, debugging, careful review, conflicting sources. Use after standard failed or when stakes are high.",
-     "provider": "$CLAUDE", "model": "claude-opus-5-5[1m]", "reasoning_effort": "high",
+     "provider": "$CLAUDE", "model": "claude-opus-5-6[1m]", "reasoning_effort": "high",
      "fallback_providers": [{"provider": "$CODEX", "model": "gpt-6.2-astra"}]},
     {"name": "fable",
      "description": "Tier 4 (Claude Fable, has its own weekly cap). Highest-stakes work where quality matters most: investment/trading strategy design and evaluation, critical architecture decisions, final review of important deliverables. Not for routine work. The quota hook downgrades to deep when the Fable cap is tight.",
      "provider": "$CLAUDE", "model": "claude-fable-5-2[1m]", "reasoning_effort": "high",
-     "fallback_providers": [{"provider": "$CLAUDE", "model": "claude-opus-5-5[1m]"}]},
+     "fallback_providers": [{"provider": "$CLAUDE", "model": "claude-opus-5-6[1m]"}]},
     {"name": "openai-backup",
      "description": "Emergency only (OpenAI quota). Do not pick while Claude has room; the quota hook routes here automatically when Claude usage is high. Also for a second opinion after Claude routes failed twice.",
      "provider": "$CODEX", "model": "gpt-6.2-sol", "reasoning_effort": "medium",

@@ -24,7 +24,7 @@ Hermes の指揮は Claude Opus（Claude Max の枠）が担い、実作業は�
 |---|---|---|---|
 | `quick` | Claude Haiku 5.5・low | Claude | 検索・抽出・短い要約・整形 |
 | `standard`（既定） | Claude Sonnet 5.5・medium | Claude | 通常の調査・下書き・複数の手順を踏む作業・定型のコード |
-| `deep` | Claude Opus 5.5・high | Claude（減りが速い） | 難しい分析・設計・食い違う情報源・レビュー |
+| `deep` | Claude Opus 5.6・high | Claude（減りが速い） | 難しい分析・設計・食い違う情報源・レビュー |
 | `fable` | Claude Fable 5.2・high | Claude（Fable 専用の週枠あり） | 最重要の作業だけ: 投資・売買戦略の構築と評価、重要な設計判断、重要な成果物の最終レビュー。定型作業には使わない |
 | `openai-backup` | gpt-6.2-sol・medium | OpenAI | 緊急時のみ。Claude の枠が逼迫したとき（自動で振り替わる）か、Claude 側で2回失敗したとき |
 
