@@ -23,7 +23,7 @@ Hermes の指揮は Claude Opus（Claude Max の枠）が担い、実作業は�
 | ルート | モデル・エフォート | 枠 | 向く作業 |
 |---|---|---|---|
 | `quick` | Claude Haiku 5.5・low | Claude | 検索・抽出・短い要約・整形 |
-| `standard`（既定） | Claude Sonnet 5.5・medium | Claude | 通常の調査・下書き・複数の手順を踏む作業・定型のコード |
+| `standard`（既定） | Claude Sonnet 5.6・medium | Claude | 通常の調査・下書き・複数の手順を踏む作業・定型のコード |
 | `deep` | Claude Opus 5.6・high | Claude（減りが速い） | 難しい分析・設計・食い違う情報源・レビュー |
 | `fable` | Claude Fable 5.2・high | Claude（Fable 専用の週枠あり） | 最重要の作業だけ: 投資・売買戦略の構築と評価、重要な設計判断、重要な成果物の最終レビュー。定型作業には使わない |
 | `openai-backup` | gpt-6.2-sol・medium | OpenAI | 緊急時のみ。Claude の枠が逼迫したとき（自動で振り替わる）か、Claude 側で2回失敗したとき |
@@ -108,7 +108,15 @@ Claude の5時間枠が80%以上なら基準を厳しくし、自分で行うの
 - 補助処理も Claude で動かす（タイトル生成・承認判定は Haiku、圧縮は要約の質を優先して Sonnet）。gpt-6-luna との速さの差は実測で見られなかった（短い依頼で、いずれも3〜6秒）。
 - Claude 側の上限で予備の接続先（gpt-6.2-sol）へ自動で切り替わるかは未検証。追加利用の設定が理由でプラグインが自分で止めた場合は、切り替わらない。
 - 追加利用（extra usage）はオフのままにする。オンにすると、Opus の長文対応版などで請求が発生しうる。
-- モデル名・上限・料金は頻繁に変わる。週次の確認ジョブ「subscription-review」が変更案を出す。反映はユーザーの承認後に、設定スクリプトを直して再実行する形で行う。
+- モデル名・上限・料金は頻繁に変わる。毎日の「model-watch」が新しい版を検知して Inbox で尋ね、週次の「subscription-review」が料金・上限も含めた変更案を出す。反映はユーザーの承認後に、設定スクリプトを直して再実行する形で行う。
+
+## モデルの版を上げる手順
+利用者が承認したモデルだけを変える。
+1. `hermes chat -Q --provider <provider> -m '<新しいモデル>' --max-turns 1 -q '…'` で実際に応答するか確かめる。失敗したら Claude Code・プラグインの版の条件を CHANGELOG で見る。
+2. `adapters/hermes/scripts/apply-model-routing.sh` の該当する行（ルート・予備・裏方処理・メイン）と、上のルートの表を直す。
+3. 反映は変えたキーだけを `hermes config set` で行う。スクリプト全体の再実行は、利用者が画面で変えたメインのモデルやエフォートを上書きする。
+4. `route_ledger.py sync-routes` を実行し、新しいセッションから該当ルートへ1件委任して、`~/.hermes/state.db` の sessions（source=subagent）の model が新しい版であることを確かめる。
+5. commit・push して報告する。
 
 ## 確認
 - `hermes delegation config --show` に5つのルート（`quick`・`standard`・`deep`・`fable`・`openai-backup`）が安い順に並んでいること。

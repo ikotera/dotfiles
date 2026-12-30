@@ -40,7 +40,7 @@ hermes config set delegation.backends.model_map "$(cat <<JSON
      "fallback_providers": [{"provider": "$CODEX", "model": "gpt-6-luna"}]},
     {"name": "standard",
      "description": "Tier 2 (default, Claude quota: Sonnet). Ordinary research, multi-step tool work, drafting, routine code. Escalate to deep if wrong, shallow, or unsupported by sources.",
-     "provider": "$CLAUDE", "model": "claude-sonnet-5-5[1m]", "reasoning_effort": "medium",
+     "provider": "$CLAUDE", "model": "claude-sonnet-5-6[1m]", "reasoning_effort": "medium",
      "fallback_providers": [{"provider": "$CODEX", "model": "gpt-6.2-sol"}]},
     {"name": "deep",
      "description": "Tier 3 (strongest, Claude quota: Opus, uses quota fastest). Hard analysis, design, debugging, careful review, conflicting sources. Use after standard failed or when stakes are high.",
@@ -53,14 +53,14 @@ hermes config set delegation.backends.model_map "$(cat <<JSON
     {"name": "openai-backup",
      "description": "Emergency only (OpenAI quota). Do not pick while Claude has room; the quota hook routes here automatically when Claude usage is high. Also for a second opinion after Claude routes failed twice.",
      "provider": "$CODEX", "model": "gpt-6.2-sol", "reasoning_effort": "medium",
-     "fallback_providers": [{"provider": "$CLAUDE", "model": "claude-sonnet-5-5[1m]"}]}
+     "fallback_providers": [{"provider": "$CLAUDE", "model": "claude-sonnet-5-6[1m]"}]}
   ]
 }
 JSON
 )"
 
 # 裏方処理も Claude へ
-for t in title_generation:claude-haiku-5-5 approval:claude-haiku-5-5 compression:claude-sonnet-5-5; do
+for t in title_generation:claude-haiku-5-5 approval:claude-haiku-5-5 compression:claude-sonnet-5-6; do
   hermes config set "auxiliary.${t%%:*}.provider" "$CLAUDE"
   hermes config set "auxiliary.${t%%:*}.model" "${t#*:}"
 done

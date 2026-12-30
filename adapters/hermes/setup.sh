@@ -84,17 +84,20 @@ hermes config set browser.cdp_url ""
 bash "$HERE/scripts/apply-model-routing.sh"
 #     cron は ~/.hermes/scripts/ の外を指す symlink を拒むため、コピーで置く（正本は dotfiles）
 mkdir -p "$HERMES_HOME/scripts"
-for f in quota-status.py quota-alert.sh subscription-snapshot.py third-party-update.sh; do
+for f in quota-status.py quota-alert.sh subscription-snapshot.py model-watch.py third-party-update.sh; do
   install -m 755 "$HERE/scripts/$f" "$HERMES_HOME/scripts/$f"
 done
 CRON_LIST="$(hermes cron list 2>/dev/null || true)"   # pipefail 下で grep -q に直接つなぐと SIGPIPE で誤判定する
 cron_has() { grep -q "Name: *$1\$" <<<"$CRON_LIST"; }
 cron_has quota-alert || hermes cron create "every 1h" --no-agent --script quota-alert.sh \
   --name quota-alert --deliver local --catch-up off >/dev/null
-#     週次の確認。結果はチャットで受け取りたいので、届け先は作成後に Hermes の中で付け直す（CLI からは local）
+#     新しいモデルの検知（毎日。候補がない日は AI を動かさない）。設定中の版より新しいものが使えるようになったら、変更するかを Inbox で1回だけ尋ねる
+cron_has model-watch || hermes cron create "0 10 * * *" "$(cat "$HERE/cron/model-watch.md")" \
+  --name model-watch --script model-watch.py --deliver inbox --catch-up on >/dev/null
+#     週次の確認。古いチャットの履歴に入ると気づけないため、届け先は Inbox にする
 cron_has subscription-review || hermes cron create "every monday 9am" "$(cat "$HERE/cron/subscription-review.md")" \
   --name subscription-review --script subscription-snapshot.py --continuity --catch-up on \
-  --provider openai-codex --model gpt-6.2-sol --reasoning-effort medium --deliver local >/dev/null
+  --provider openai-codex --model gpt-6.2-sol --reasoning-effort medium --deliver inbox >/dev/null
 #     第三者ツール（Agent Reach・npx skills）の週次更新。変化か失敗があったときだけ報告する（届け先は上と同じく後で付け直す）
 cron_has third-party-update || hermes cron create "every monday 8am" --no-agent --script third-party-update.sh \
   --name third-party-update --deliver local --catch-up on >/dev/null
