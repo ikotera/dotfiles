@@ -14,6 +14,8 @@ HOME = Path(os.environ.get("HERMES_HOME", Path.home() / ".hermes"))
 PY = HOME / "hermes-agent" / "venv" / "bin" / "python"
 STATE = HOME / "cache" / "model-watch-state.json"
 CLAUDE, CODEX = "claude-subscription-directsdk-experimental", "openai-codex"
+# 別のモデルで代用中の系統。設定には現れないが、ここの版より新しいものが出たら知らせる
+HELD = [("fable ルート（今は Opus で代用中。Fable に戻すかの判断）", CLAUDE, "claude-fable-5-2[1m]")]
 FAIL_LIMIT = 3  # 一覧の取得に続けて失敗したら知らせる回数（一時的な通信の失敗では騒がない）
 COLLECT = r"""
 import json, sys, yaml
@@ -36,7 +38,8 @@ def parse(model):
 
 
 def configured(cfg):
-    """設定中の (用途, provider, model) を列挙する。"""
+    """設定中と代用中の (用途, provider, model) を列挙する。"""
+    yield from HELD
     main = cfg.get("model") or {}
     yield "メイン", main.get("provider"), main.get("default")
     for f in cfg.get("fallback_providers") or []:

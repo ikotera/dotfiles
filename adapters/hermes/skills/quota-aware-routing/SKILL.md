@@ -25,7 +25,7 @@ Hermes の指揮は Claude Opus（Claude Max の枠）が担い、実作業は�
 | `quick` | Claude Haiku 5.5・low | Claude | 検索・抽出・短い要約・整形 |
 | `standard`（既定） | Claude Sonnet 5.6・medium | Claude | 通常の調査・下書き・複数の手順を踏む作業・定型のコード |
 | `deep` | Claude Opus 5.6・high | Claude（減りが速い） | 難しい分析・設計・食い違う情報源・レビュー |
-| `fable` | Claude Fable 5.2・high | Claude（Fable 専用の週枠あり） | 最重要の作業だけ: 投資・売買戦略の構築と評価、重要な設計判断、重要な成果物の最終レビュー。定型作業には使わない |
+| `fable` | Claude Opus 5.6・high（Fable 5.2 の代用。`deep` と同じモデル） | Claude | 最重要の作業だけ: 投資・売買戦略の構築と評価、重要な設計判断、重要な成果物の最終レビュー。定型作業には使わない |
 | `openai-backup` | gpt-6.2-sol・medium | OpenAI | 緊急時のみ。Claude の枠が逼迫したとき（自動で振り替わる）か、Claude 側で2回失敗したとき |
 
 ## 自分で行うか委任するか
@@ -39,6 +39,8 @@ Hermes の指揮は Claude Opus（Claude Max の枠）が担い、実作業は�
 Claude の5時間枠が80%以上なら基準を厳しくし、自分で行うのは会話・質問への回答と道具を1〜2回使う確認だけとし、要約・下書きも委任する（このとき新規の委任は自動で OpenAI 側の `openai-backup` へ回る）。95%を超えそうなら、ユーザーにメインモデルを OpenAI 側へ切り替えるか尋ねる。
 
 委任しても指揮役のターン（指示・確認）は残るため、道具を1〜2回使えば済む作業は委任するとかえって高くつく。
+
+`fable` は、利用者の指定で現行の Fable 5.2 の代わりに Opus 5.6 で動かしている。`deep` で不合格になった作業を `fable` に格上げしても同じモデルなので、`openai-backup` へ回す。Fable の新しい版が出たら `model-watch` が戻すかを尋ねる。戻すときは `model-watch.py` の `HELD` からも外す。
 
 ## 手順
 1. **残量を見る**: Desktop 右下のチップ（`C` は Claude、`O` は OpenAI）に5時間枠の**使用率**が出る。残りではない。週枠・消費速度・リセット・振替はチップの詳細を見る。必要なら `python3 ~/.hermes/scripts/quota-status.py` でその場の値を確認する（AI を呼ばない）。

@@ -28,6 +28,8 @@ hermes config set --force agent.reasoning_effort medium  # 正しいキー（doc
 hermes config set fallback_providers "[{\"provider\": \"$CODEX\", \"model\": \"gpt-6.2-sol\"}]"
 
 # サブエージェントのルート（オーケストレーターが名前と説明だけを見て選ぶ）
+# fable は、Fable 5.2 より Opus 5.6 を優先するという利用者の指定（2026-12-31）で Opus 5.6 に向けている。
+# Fable の新しい版が出たら model-watch が尋ねる（基準は model-watch.py の HELD）。
 hermes config set delegation.backend model_map
 hermes config set delegation.fallback_providers "[{\"provider\": \"$CODEX\", \"model\": \"gpt-6.2-sol\"}]"
 hermes config set delegation.backends.model_map "$(cat <<JSON
@@ -47,9 +49,9 @@ hermes config set delegation.backends.model_map "$(cat <<JSON
      "provider": "$CLAUDE", "model": "claude-opus-5-6[1m]", "reasoning_effort": "high",
      "fallback_providers": [{"provider": "$CODEX", "model": "gpt-6.3-astra"}]},
     {"name": "fable",
-     "description": "Tier 4 (Claude Fable, has its own weekly cap). Highest-stakes work where quality matters most: investment/trading strategy design and evaluation, critical architecture decisions, final review of important deliverables. Not for routine work. The quota hook downgrades to deep when the Fable cap is tight.",
-     "provider": "$CLAUDE", "model": "claude-fable-5-2[1m]", "reasoning_effort": "high",
-     "fallback_providers": [{"provider": "$CLAUDE", "model": "claude-opus-5-6[1m]"}]},
+     "description": "Tier 4 (top route, Claude quota: currently Opus 5.6 in place of Fable 5.2). Highest-stakes work where quality matters most: investment/trading strategy design and evaluation, critical architecture decisions, final review of important deliverables. Not for routine work. Same model as deep for now, so never escalate from deep to fable.",
+     "provider": "$CLAUDE", "model": "claude-opus-5-6[1m]", "reasoning_effort": "high",
+     "fallback_providers": [{"provider": "$CODEX", "model": "gpt-6.2-astra"}]},
     {"name": "openai-backup",
      "description": "Emergency only (OpenAI quota). Do not pick while Claude has room; the quota hook routes here automatically when Claude usage is high. Also for a second opinion after Claude routes failed twice.",
      "provider": "$CODEX", "model": "gpt-6.2-sol", "reasoning_effort": "medium",
